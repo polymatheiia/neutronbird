@@ -16,6 +16,9 @@ class FakeProtonEngine : ProtonEngine {
     /** When set, [resume] reports this rotated session to the listener, as the real engine does. */
     var rotateOnResume: String? = null
     var fetchError: Exception? = null
+
+    /** Thrown by setRead, setStarred, move and delete when set. */
+    var mutationError: Exception? = null
     var resumedSession: String? = null
     var listener: ((String) -> Unit)? = null
     var lastListLimit: Int? = null
@@ -54,18 +57,22 @@ class FakeProtonEngine : ProtonEngine {
     }
 
     override fun setRead(ids: List<String>, read: Boolean) {
+        mutationError?.let { throw it }
         calls += "setRead $ids $read"
     }
 
     override fun setStarred(ids: List<String>, starred: Boolean) {
+        mutationError?.let { throw it }
         calls += "setStarred $ids $starred"
     }
 
     override fun move(ids: List<String>, fromLabelId: String, toLabelId: String) {
+        mutationError?.let { throw it }
         calls += "move $ids $fromLabelId $toLabelId"
     }
 
     override fun delete(ids: List<String>) {
+        mutationError?.let { throw it }
         calls += "delete $ids"
     }
 }
