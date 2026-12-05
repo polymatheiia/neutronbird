@@ -7,6 +7,7 @@ import app.k9mail.autodiscovery.api.IncomingServerSettings
 import app.k9mail.autodiscovery.api.OutgoingServerSettings
 import app.k9mail.autodiscovery.api.SmtpServerSettings
 import app.k9mail.feature.account.common.domain.entity.MailConnectionSecurity
+import app.k9mail.feature.account.setup.domain.entity.PassthroughSettingsFixture
 import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.isEqualTo
@@ -97,5 +98,23 @@ class AutoDiscoveryMapperKtTest {
         assertFailure {
             outgoingServerSettings.toServerSettings("password")
         }.isInstanceOf<IllegalArgumentException>()
+    }
+
+    @Test
+    fun `should map passthrough IncomingServerSettings to its ServerSettings with the entered password`() {
+        val incomingServerSettings = PassthroughSettingsFixture.settings.incomingServerSettings
+
+        val serverSettings = incomingServerSettings.toServerSettings("password")
+
+        assertThat(serverSettings).isEqualTo(PassthroughSettingsFixture.serverSettings.copy(password = "password"))
+    }
+
+    @Test
+    fun `should map passthrough OutgoingServerSettings to its ServerSettings with the entered password`() {
+        val outgoingServerSettings = PassthroughSettingsFixture.settings.outgoingServerSettings
+
+        val serverSettings = outgoingServerSettings.toServerSettings("password")
+
+        assertThat(serverSettings).isEqualTo(PassthroughSettingsFixture.serverSettings.copy(password = "password"))
     }
 }

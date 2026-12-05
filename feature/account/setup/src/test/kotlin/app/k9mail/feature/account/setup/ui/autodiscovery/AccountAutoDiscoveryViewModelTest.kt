@@ -11,6 +11,7 @@ import app.k9mail.feature.account.common.domain.entity.AccountState
 import app.k9mail.feature.account.common.domain.entity.IncomingProtocolType
 import app.k9mail.feature.account.oauth.ui.fake.FakeAccountOAuthViewModel
 import app.k9mail.feature.account.setup.domain.entity.AutoDiscoverySettingsFixture
+import app.k9mail.feature.account.setup.domain.entity.PassthroughSettingsFixture
 import app.k9mail.feature.account.setup.ui.autodiscovery.AccountAutoDiscoveryContract.AutoDiscoveryUiResult
 import app.k9mail.feature.account.setup.ui.autodiscovery.AccountAutoDiscoveryContract.ConfigStep
 import app.k9mail.feature.account.setup.ui.autodiscovery.AccountAutoDiscoveryContract.Effect
@@ -137,6 +138,47 @@ class AccountAutoDiscoveryViewModelTest {
                 turbines = turbines,
             ) {
                 isEqualTo(successState)
+            }
+        }
+
+    @Test
+    fun `should change state to password when discovery returns passthrough settings`() =
+        runMviTest {
+            val initialState = State(
+                configStep = ConfigStep.EMAIL_ADDRESS,
+                emailAddress = StringInputField(value = "email"),
+            )
+            val testSubject = AccountAutoDiscoveryViewModel(
+                validator = FakeAccountAutoDiscoveryValidator(),
+                getAutoDiscovery = {
+                    delay(50)
+                    PassthroughSettingsFixture.settings
+                },
+                oAuthViewModel = FakeAccountOAuthViewModel(),
+                accountStateRepository = InMemoryAccountStateRepository(),
+                initialState = initialState,
+            )
+            val turbines = turbinesWithInitialStateCheck(testSubject, initialState)
+
+            testSubject.event(Event.OnNextClicked)
+
+            val validatedState = initialState.copy(
+                emailAddress = StringInputField(value = "email", error = null, isValid = true),
+            )
+            assertThat(turbines.stateTurbine.awaitItem()).isEqualTo(validatedState)
+            assertThat(turbines.stateTurbine.awaitItem()).isEqualTo(validatedState.copy(isLoading = true))
+            assertThatAndMviTurbinesConsumed(
+                actual = turbines.stateTurbine.awaitItem(),
+                turbines = turbines,
+            ) {
+                isEqualTo(
+                    validatedState.copy(
+                        autoDiscoverySettings = PassthroughSettingsFixture.settings,
+                        configStep = ConfigStep.PASSWORD,
+                        isLoading = false,
+                        isNextButtonVisible = true,
+                    ),
+                )
             }
         }
 

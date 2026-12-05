@@ -125,6 +125,7 @@ include(
     ":feature:autodiscovery:autoconfig",
     ":feature:autodiscovery:service",
     ":feature:autodiscovery:demo",
+    ":feature:autodiscovery:proton",
 )
 
 include(

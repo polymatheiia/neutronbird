@@ -8,6 +8,7 @@ import app.k9mail.autodiscovery.api.ImapServerSettings
 import app.k9mail.autodiscovery.api.IncomingServerSettings
 import app.k9mail.autodiscovery.api.OutgoingServerSettings
 import app.k9mail.autodiscovery.api.SmtpServerSettings
+import app.k9mail.feature.account.setup.domain.entity.PassthroughSettingsFixture
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
@@ -136,6 +137,18 @@ class GetAutoDiscoveryTest {
         private val answer: OAuthConfiguration? = null,
     ) : OAuthConfigurationProvider {
         override fun getConfiguration(hostname: String): OAuthConfiguration? = answer
+    }
+
+    @Test
+    fun `should return passthrough settings without checking oauth support`() = runTest {
+        val useCase = GetAutoDiscovery(
+            service = FakeAutoDiscoveryService(PassthroughSettingsFixture.settings),
+            oauthProvider = FakeOAuthConfigurationProvider(OAUTH_CONFIGURATION),
+        )
+
+        val result = useCase.execute("user@example.com")
+
+        assertThat(result).isEqualTo(PassthroughSettingsFixture.settings)
     }
 
     private class UnsupportedIncomingServerSettings : IncomingServerSettings

@@ -23,8 +23,14 @@ class FakeProtonEngine : ProtonEngine {
     var listener: ((String) -> Unit)? = null
     var lastListLimit: Int? = null
 
+    /** Thrown by [login] when set. */
+    var loginError: Exception? = null
+    var lastPassword: String? = null
+
     override fun login(username: String, password: String): LoginOutcome {
         calls += "login $username"
+        lastPassword = password
+        loginError?.let { throw it }
         return loginOutcome
     }
 
