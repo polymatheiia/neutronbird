@@ -2,6 +2,11 @@ package net.thunderbird.android.dev
 
 import app.k9mail.autodiscovery.api.AutoDiscovery
 import app.k9mail.autodiscovery.demo.DemoAutoDiscovery
+import app.k9mail.autodiscovery.proton.ProtonAutoDiscovery
+import com.fsck.k9.mail.server.ServerSettingsValidator
+import net.pmclient.backend.proton.ProtonServerSettingsValidator
+import net.thunderbird.android.dev.proton.GoProtonEngine
+import net.thunderbird.android.dev.proton.ProtonBackendFactory
 import net.thunderbird.backend.api.BackendFactory
 import net.thunderbird.core.featureflag.inject.qualifier.InjectQualifier
 import net.thunderbird.core.featureflag.provider.CatalogFeatureFlagProvider
@@ -15,11 +20,25 @@ fun Module.developmentModuleAdditions() {
             backendStorageFactory = get(),
         )
     }
+    single {
+        ProtonBackendFactory(
+            accountManager = get(),
+            backendStorageFactory = get(),
+            logger = get(),
+        )
+    }
     single<Map<String, BackendFactory>>(named("developmentBackends")) {
-        mapOf("demo" to get<DemoBackendFactory>())
+        mapOf(
+            "demo" to get<DemoBackendFactory>(),
+            "proton" to get<ProtonBackendFactory>(),
+        )
     }
     single<List<AutoDiscovery>>(named("extraAutoDiscoveries")) {
-        listOf(DemoAutoDiscovery())
+        listOf(ProtonAutoDiscovery(), DemoAutoDiscovery())
+    }
+    // A single: the validator keeps the login engine between human-verification retries.
+    single<Map<String, ServerSettingsValidator>>(named("extraValidators")) {
+        mapOf("proton" to ProtonServerSettingsValidator { GoProtonEngine() })
     }
     single {
         RuntimeDebugOverrideFeatureFlagProvider(

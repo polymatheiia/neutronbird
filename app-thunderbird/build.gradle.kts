@@ -255,6 +255,9 @@ dependencies {
     "dailyImplementation"(projects.backend.demo)
     debugImplementation(projects.feature.autodiscovery.demo)
     "dailyImplementation"(projects.feature.autodiscovery.demo)
+    debugImplementation(projects.backend.proton)
+    debugImplementation(projects.feature.autodiscovery.proton)
+    debugImplementation(files("libs/pmengine.aar"))
 
     "fossImplementation"(projects.feature.funding.link)
 
