@@ -15,6 +15,7 @@ class ValidateServerSettings(
     private val pop3Validator: ServerSettingsValidator,
     private val smtpValidator: ServerSettingsValidator,
     private val coroutineDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val extraValidators: Map<String, ServerSettingsValidator> = emptyMap(),
 ) : ServerValidationDomainContract.UseCase.ValidateServerSettings {
     override suspend fun execute(settings: ServerSettings): ServerSettingsValidationResult {
         return withContext(coroutineDispatcher) {
@@ -28,7 +29,9 @@ class ValidateServerSettings(
                 "demo" -> ServerSettingsValidationResult.Success
 
                 else -> {
-                    throw IllegalArgumentException("Unsupported server type: ${settings.type}")
+                    val validator = extraValidators[settings.type]
+                        ?: throw IllegalArgumentException("Unsupported server type: ${settings.type}")
+                    validator.checkServerSettings(settings, authStateStorage)
                 }
             }
         }

@@ -33,6 +33,13 @@ class DefaultDeletePolicyProviderTest {
     }
 
     @Test
+    fun `getDeletePolicy with proton should return ON_DELETE`() {
+        val result = deletePolicyProvider.getDeletePolicy("proton")
+
+        assertThat(result).isEqualTo(DeletePolicy.ON_DELETE)
+    }
+
+    @Test
     fun `getDeletePolicy with SMTP should fail`() {
         assertFailure {
             deletePolicyProvider.getDeletePolicy(Protocols.SMTP)

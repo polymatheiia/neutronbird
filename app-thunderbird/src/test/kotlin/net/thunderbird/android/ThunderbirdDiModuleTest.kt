@@ -53,6 +53,9 @@ class ThunderbirdDiModuleTest {
                 Configuration::class,
                 Context::class,
                 DisplayMetrics::class,
+                // Factory lambdas of the debug-only ProtonBackendFactory, passed in DebugConfig.
+                Function0::class,
+                Function1::class,
                 InteractionMode::class,
                 NotificationManager::class,
                 Resources::class,

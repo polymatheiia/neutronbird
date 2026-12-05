@@ -250,6 +250,56 @@ abstract class BaseServerValidationViewModelTest<T : BaseServerValidationViewMod
         }
     }
 
+    @Test
+    fun humanVerificationResultShowsErrorAndOpensUrl() = runMviTest {
+        val url = "https://verify.example.com/hv"
+        val initialState = State(
+            serverSettings = SERVER_SETTINGS,
+        )
+        var validateCalls = 0
+        val testSubject = createTestSubject(
+            validateServerSettings = {
+                delay(50)
+                validateCalls++
+                if (validateCalls == 1) {
+                    ServerSettingsValidationResult.HumanVerificationRequired(url)
+                } else {
+                    ServerSettingsValidationResult.Success
+                }
+            },
+            accountStateRepository = InMemoryAccountStateRepository(),
+            authorizationStateRepository = { true },
+            certificateErrorRepository = InMemoryServerCertificateErrorRepository(),
+            oAuthViewModel = FakeAccountOAuthViewModel(),
+            initialState = initialState,
+        )
+        val turbines = turbinesWithInitialStateCheck(testSubject, initialState)
+
+        testSubject.event(Event.ValidateServerSettings)
+
+        val loadingState = initialState.copy(isLoading = true)
+        assertThat(turbines.stateTurbine.awaitItem()).isEqualTo(loadingState)
+        val hvState = loadingState.copy(isLoading = false, error = Error.HumanVerificationRequired(url))
+        assertThat(turbines.stateTurbine.awaitItem()).isEqualTo(hvState)
+
+        testSubject.event(Event.OnOpenVerificationClicked)
+
+        assertThat(turbines.effectTurbine.awaitItem()).isEqualTo(Effect.OpenUrl(url))
+
+        testSubject.event(Event.OnRetryClicked)
+
+        assertThat(turbines.stateTurbine.awaitItem()).isEqualTo(initialState)
+        assertThat(turbines.stateTurbine.awaitItem()).isEqualTo(loadingState)
+        assertThat(turbines.stateTurbine.awaitItem()).isEqualTo(loadingState.copy(isLoading = false, isSuccess = true))
+        assertThat(validateCalls).isEqualTo(2)
+        assertThatAndMviTurbinesConsumed(
+            actual = turbines.effectTurbine.awaitItem(),
+            turbines = turbines,
+        ) {
+            isEqualTo(Effect.NavigateNext)
+        }
+    }
+
     abstract fun createTestSubject(
         serverSettingsValidationResult: ServerSettingsValidationResult = ServerSettingsValidationResult.Success,
         accountState: AccountState = AccountState(),

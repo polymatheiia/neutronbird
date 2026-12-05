@@ -13,6 +13,7 @@ import com.fsck.k9.Core
 import com.fsck.k9.account.DeletePolicyProvider
 import com.fsck.k9.backend.BackendManager
 import com.fsck.k9.controller.MessagingController
+import com.fsck.k9.mail.AuthType
 import com.fsck.k9.mail.FolderType
 import com.fsck.k9.mail.ServerSettings
 import com.fsck.k9.mail.store.imap.ImapStoreSettings.autoDetectNamespace
@@ -40,6 +41,9 @@ import net.thunderbird.feature.account.storage.profile.ProfileDto
 import net.thunderbird.feature.mail.folder.api.SpecialFolderSelection
 
 private const val TAG = "AccountCreator"
+
+// backend:proton exists only in the debug build, so app-common compares against the type string.
+private const val PROTON_SERVER_TYPE = "proton"
 
 // TODO Move to feature/account/setup
 @Suppress("LongParameterList")
@@ -74,6 +78,15 @@ internal class AccountCreator(
 
     internal suspend fun createLegacyAccount(account: Account): LegacyAccount {
         val accountId = account.id
+        // A Proton account authenticates with its encrypted session, so no password is kept.
+        // AuthType.NONE keeps isMissingCredentials false; PLAIN with a null password would make sync skip the account.
+        val isProton = account.incomingServerSettings.type == PROTON_SERVER_TYPE
+        val incomingServerSettings = account.incomingServerSettings.let {
+            if (isProton) it.withoutStoredPassword() else it
+        }
+        val outgoingServerSettings = account.outgoingServerSettings.let {
+            if (isProton) it.withoutStoredPassword() else it
+        }
         val profile = ProfileDto(
             id = accountId,
             name = account.options.accountName,
@@ -95,8 +108,8 @@ internal class AccountCreator(
                 name = account.options.accountName.takeIf { it.isNotEmpty() },
                 email = account.emailAddress,
                 profile = profile,
-                incomingServerSettings = account.incomingServerSettings,
-                outgoingServerSettings = account.outgoingServerSettings,
+                incomingServerSettings = incomingServerSettings,
+                outgoingServerSettings = outgoingServerSettings,
                 identities = emptyList(),
             ),
         )
@@ -115,7 +128,7 @@ internal class AccountCreator(
             isNotifyNewMail = account.options.showNotification,
             automaticCheckIntervalMinutes = account.options.checkFrequencyInMinutes,
             displayCount = account.options.messageDisplayCount,
-        ).setIncomingServerSettings(account.incomingServerSettings)
+        ).setIncomingServerSettings(incomingServerSettings)
     }
 
     private suspend fun create(account: Account): AccountId {
@@ -230,6 +243,8 @@ internal class AccountCreator(
         }
     }
 }
+
+private fun ServerSettings.withoutStoredPassword() = copy(password = null, authenticationType = AuthType.NONE)
 
 private fun LegacyAccount.setIncomingServerSettings(serverSettings: ServerSettings): LegacyAccount {
     return if (serverSettings.type == Protocols.IMAP) {

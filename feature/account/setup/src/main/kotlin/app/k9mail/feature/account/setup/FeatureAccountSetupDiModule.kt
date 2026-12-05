@@ -52,10 +52,11 @@ val featureAccountSetupDiModule: Module = module {
     single<AutoDiscoveryRegistry> {
         val extraAutoDiscoveries = get<List<AutoDiscovery>>(named("extraAutoDiscoveries"))
         RealAutoDiscoveryRegistry(
-            autoDiscoveries = RealAutoDiscoveryRegistry.createDefaultAutoDiscoveries(
+            // Extra autodiscoveries first: the first Settings result in list order wins.
+            autoDiscoveries = extraAutoDiscoveries + RealAutoDiscoveryRegistry.createDefaultAutoDiscoveries(
                 okHttpClient = get(),
                 logger = get(),
-            ) + extraAutoDiscoveries,
+            ),
         )
     }
 

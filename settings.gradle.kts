@@ -125,6 +125,7 @@ include(
     ":feature:autodiscovery:autoconfig",
     ":feature:autodiscovery:service",
     ":feature:autodiscovery:demo",
+    ":feature:autodiscovery:proton",
 )
 
 include(
@@ -265,6 +266,7 @@ include(
     ":backend:pop3",
     ":backend:jmap",
     ":backend:demo",
+    ":backend:proton",
 )
 
 include(

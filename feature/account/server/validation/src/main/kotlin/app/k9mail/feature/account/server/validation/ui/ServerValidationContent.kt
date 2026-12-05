@@ -23,6 +23,7 @@ import app.k9mail.feature.account.oauth.ui.AccountOAuthView
 import app.k9mail.feature.account.server.validation.R
 import app.k9mail.feature.account.server.validation.ui.ServerValidationContract.Event
 import app.k9mail.feature.account.server.validation.ui.ServerValidationContract.State
+import net.thunderbird.components.ui.bolt.atom.button.ButtonFilled
 import net.thunderbird.components.ui.bolt.atom.text.TextTitleMedium
 import net.thunderbird.components.ui.bolt.template.ResponsiveWidthContainer
 import net.thunderbird.components.ui.bolt.theme.BoltTheme
@@ -68,6 +69,16 @@ internal fun ServerValidationContent(
                         message = state.error.toResourceString(resources),
                         onRetry = { onEvent(Event.OnRetryClicked) },
                     )
+                }
+                if (state.error is ServerValidationContract.Error.HumanVerificationRequired) {
+                    item(key = "open_verification") {
+                        ListItem {
+                            ButtonFilled(
+                                text = stringResource(id = R.string.account_server_validation_button_open_verification),
+                                onClick = { onEvent(Event.OnOpenVerificationClicked) },
+                            )
+                        }
+                    }
                 }
             } else if (state.isSuccess) {
                 item(key = "success") {

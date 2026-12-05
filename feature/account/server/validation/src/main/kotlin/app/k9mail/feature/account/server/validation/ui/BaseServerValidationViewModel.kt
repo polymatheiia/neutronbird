@@ -43,6 +43,14 @@ abstract class BaseServerValidationViewModel(
             Event.OnBackClicked -> onBack()
             Event.OnRetryClicked -> onRetry()
             Event.OnCertificateAccepted -> onRetry()
+            Event.OnOpenVerificationClicked -> onOpenVerification()
+        }
+    }
+
+    private fun onOpenVerification() {
+        val error = state.value.error
+        if (error is Error.HumanVerificationRequired) {
+            emitEffect(Effect.OpenUrl(error.url))
         }
     }
 
@@ -153,6 +161,10 @@ abstract class BaseServerValidationViewModel(
 
                 is ServerSettingsValidationResult.MissingServerCapabilityError -> updateError(
                     Error.MissingServerCapabilityError(result.capabilityName),
+                )
+
+                is ServerSettingsValidationResult.HumanVerificationRequired -> updateError(
+                    Error.HumanVerificationRequired(result.url),
                 )
 
                 is ServerSettingsValidationResult.UnknownError -> updateError(

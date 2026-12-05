@@ -264,6 +264,9 @@ dependencies {
     "dailyImplementation"(projects.backend.demo)
     debugImplementation(projects.feature.autodiscovery.demo)
     "dailyImplementation"(projects.feature.autodiscovery.demo)
+    debugImplementation(projects.backend.proton)
+    debugImplementation(projects.feature.autodiscovery.proton)
+    debugImplementation(files("libs/pmengine.aar"))
 
     "fossImplementation"(projects.feature.funding.link)
 
@@ -284,6 +287,9 @@ dependencies {
     testImplementation(projects.plugins.openpgpApiLib.openpgpApi)
     testImplementation(projects.feature.changelog.internal)
     testImplementation(projects.feature.thundermail.internal)
+
+    testDebugImplementation(projects.core.android.account.fake)
+    testDebugImplementation(projects.backend.testing)
 
     testImplementation(libs.appauth)
     testImplementation(libs.robolectric)
