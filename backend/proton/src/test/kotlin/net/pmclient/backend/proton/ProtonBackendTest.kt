@@ -184,8 +184,10 @@ class ProtonBackendTest {
         assertThat(testSubject.isPushCapable).isFalse()
     }
 
-    private fun backend(engine: FakeProtonEngine) =
-        ProtonBackend(storage, ProtonSessionManager(storage, USER, PASSWORD) { engine }, TestLogger())
+    private fun backend(engine: FakeProtonEngine): ProtonBackend {
+        val sessions = ProtonSessionManager(storage, USER, PASSWORD, FakeSessionCipher()) { engine }
+        return ProtonBackend(storage, sessions, TestLogger())
+    }
 
     /** Engine calls other than session start. */
     private fun mutations() = engine.calls.filterNot { it.startsWith("resume ") || it.startsWith("login ") }
