@@ -30,6 +30,7 @@ import org.junit.Test
 class ProtonBackendTest {
     private val storage = InMemoryBackendStorage()
     private val engine = FakeProtonEngine()
+    private val cipher = FakeSessionCipher()
     private val testSubject = backend(engine)
 
     @Before
@@ -153,6 +154,16 @@ class ProtonBackendTest {
     }
 
     @Test
+    fun cipherErrorOnMutationIsRetryable() {
+        // The stored session is legacy plaintext, so starting the engine re-encrypts it.
+        cipher.failEncrypt = true
+
+        assertFailure { testSubject.setFlag(INBOX, listOf("m1"), Flag.SEEN, true) }
+            .isInstanceOf<MessagingException>()
+            .prop(MessagingException::isPermanentFailure).isFalse()
+    }
+
+    @Test
     fun unexpectedEngineErrorIsPermanent() {
         engine.mutationError = IllegalStateException("422 message does not exist")
 
@@ -185,7 +196,7 @@ class ProtonBackendTest {
     }
 
     private fun backend(engine: FakeProtonEngine): ProtonBackend {
-        val sessions = ProtonSessionManager(storage, USER, PASSWORD, FakeSessionCipher()) { engine }
+        val sessions = ProtonSessionManager(storage, USER, PASSWORD, cipher) { engine }
         return ProtonBackend(storage, sessions, TestLogger())
     }
 

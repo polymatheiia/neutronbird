@@ -173,7 +173,7 @@ class ProtonBackend(
 
     private fun Exception.toMessagingException(): Exception = when (this) {
         is CancellationException, is MessagingException -> this
-        is ProtonAuthException, is IOException -> MessagingException(message, this)
+        is ProtonAuthException, is IOException, is SessionCipherException -> MessagingException(message, this)
         else -> MessagingException(message, isPermanentFailure = true, cause = this)
     }
 
