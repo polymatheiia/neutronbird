@@ -58,3 +58,6 @@ merged-prs-*.csv
 
 # Weblate cache
 cli/weblate-cli/weblate-components-cache.json
+
+# pmclient: gomobile engine AAR + sources jar (built by engine/build-aar.sh)
+app-thunderbird/libs/pmengine*
