@@ -1,9 +1,12 @@
 package app.k9mail.feature.account.server.validation.ui
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import app.k9mail.feature.account.server.certificate.ui.ServerCertificateErrorScreen
 import app.k9mail.feature.account.server.validation.ui.ServerValidationContract.Effect
 import app.k9mail.feature.account.server.validation.ui.ServerValidationContract.Event
@@ -21,10 +24,12 @@ fun ServerValidationScreen(
     modifier: Modifier = Modifier,
     title: String? = null,
 ) {
+    val context = LocalContext.current
     val (state, dispatch) = viewModel.observe { effect ->
         when (effect) {
             is Effect.NavigateNext -> onNext()
             is Effect.NavigateBack -> onBack()
+            is Effect.OpenUrl -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(effect.url)))
         }
     }
 

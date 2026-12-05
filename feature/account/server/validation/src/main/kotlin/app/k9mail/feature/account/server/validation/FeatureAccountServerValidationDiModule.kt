@@ -42,6 +42,7 @@ val featureAccountServerValidationDiModule = module {
                 oAuth2TokenProviderFactory = get(),
                 logger = get(),
             ),
+            extraValidators = getOrNull(named("extraValidators")) ?: emptyMap(),
         )
     }
 

@@ -36,11 +36,13 @@ interface ServerValidationContract {
         object OnBackClicked : Event
         object OnRetryClicked : Event
         object OnCertificateAccepted : Event
+        object OnOpenVerificationClicked : Event
     }
 
     sealed interface Effect {
         object NavigateNext : Effect
         object NavigateBack : Effect
+        data class OpenUrl(val url: String) : Effect
     }
 
     sealed interface Error {
@@ -51,6 +53,7 @@ interface ServerValidationContract {
         data class AuthenticationError(val serverMessage: String?) : Error
         data class ServerError(val serverMessage: String?) : Error
         data class MissingServerCapabilityError(val capabilityName: String) : Error
+        data class HumanVerificationRequired(val url: String) : Error
         data class UnknownError(val message: String) : Error
     }
 }

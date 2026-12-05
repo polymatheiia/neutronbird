@@ -50,6 +50,10 @@ internal fun Error.toResourceString(resources: Resources): String {
             resources.getString(R.string.account_server_validation_error_client_certificate_retrieval_failure)
         }
 
+        is Error.HumanVerificationRequired -> {
+            resources.getString(R.string.account_server_validation_error_human_verification)
+        }
+
         is Error.MissingServerCapabilityError -> {
             resources.buildErrorString(
                 titleResId = R.string.account_server_validation_error_missing_server_capability,

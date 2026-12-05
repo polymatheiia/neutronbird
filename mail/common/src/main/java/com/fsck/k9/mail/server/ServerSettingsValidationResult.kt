@@ -54,6 +54,11 @@ sealed interface ServerSettingsValidationResult {
     data class MissingServerCapabilityError(val capabilityName: String) : ServerSettingsValidationResult
 
     /**
+     * The server requires the user to solve a human verification challenge at [url] before logging in.
+     */
+    data class HumanVerificationRequired(val url: String) : ServerSettingsValidationResult
+
+    /**
      * An unknown error occurred while checking the server settings.
      */
     data class UnknownError(val exception: Exception) : ServerSettingsValidationResult
