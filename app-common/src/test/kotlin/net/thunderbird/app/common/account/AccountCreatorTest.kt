@@ -111,6 +111,8 @@ class AccountCreatorTest {
         assertThat(result.identities.single().signature).isEqualTo("Signature")
         assertThat(result.identities.single().signatureUse).isEqualTo(true)
         assertThat(result.incomingServerSettings.type).isEqualTo("imap")
+        assertThat(result.incomingServerSettings.password).isEqualTo("password")
+        assertThat(result.incomingServerSettings.authenticationType).isEqualTo(AuthType.PLAIN)
         assertThat(result.outgoingServerSettings).isEqualTo(outgoingServerSettings)
         assertThat(result.oAuthState).isEqualTo("authorization-state")
         assertThat(result.automaticCheckIntervalMinutes).isEqualTo(30)
@@ -119,6 +121,39 @@ class AccountCreatorTest {
         assertThat(result.accountNumber).isEqualTo(UNASSIGNED_ACCOUNT_NUMBER)
         assertThat(result.deletePolicy).isEqualTo(DeletePolicy.NEVER)
         assertThat(result.isFinishedSetup).isFalse()
+    }
+
+    @Test
+    fun `createLegacyAccount should not keep the password of a Proton account`() = runTest {
+        // Arrange
+        val account = Account(
+            id = AccountIdFactory.create(),
+            emailAddress = "user@example.com",
+            incomingServerSettings = createServerSettings("proton"),
+            outgoingServerSettings = createServerSettings("proton"),
+            authorizationState = null,
+            specialFolderSettings = null,
+            options = AccountOptions(
+                accountName = "Proton",
+                displayName = "User",
+                emailSignature = null,
+                checkFrequencyInMinutes = 30,
+                messageDisplayCount = 50,
+                showNotification = true,
+            ),
+        )
+
+        // Act
+        val result = testSubject.createLegacyAccount(account)
+
+        // Assert
+        assertThat(result.incomingServerSettings.password).isNull()
+        assertThat(result.incomingServerSettings.authenticationType).isEqualTo(AuthType.NONE)
+        assertThat(result.incomingServerSettings.isMissingCredentials).isFalse()
+        assertThat(result.outgoingServerSettings.password).isNull()
+        assertThat(result.outgoingServerSettings.authenticationType).isEqualTo(AuthType.NONE)
+        assertThat(result.outgoingServerSettings.isMissingCredentials).isFalse()
+        assertThat(result.incomingServerSettings.username).isEqualTo("user")
     }
 
     @Test
