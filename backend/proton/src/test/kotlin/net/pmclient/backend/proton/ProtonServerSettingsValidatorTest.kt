@@ -56,6 +56,22 @@ class ProtonServerSettingsValidatorTest {
     }
 
     @Test
+    fun secondCheckWithPendingSessionDoesNotLogInAgain() {
+        // Setup validates incoming and outgoing settings; both are the same Proton account.
+        engine.loginOutcome = LoginOutcome.Success("session-1")
+
+        val first = testSubject.checkServerSettings(SETTINGS, null)
+        engine.loginOutcome = LoginOutcome.Success("session-2")
+        val second = testSubject.checkServerSettings(SETTINGS, null)
+
+        assertThat(first).isEqualTo(ServerSettingsValidationResult.Success)
+        assertThat(second).isEqualTo(ServerSettingsValidationResult.Success)
+        assertThat(enginesCreated).isEqualTo(1)
+        assertThat(engine.calls).containsExactly("login $USERNAME")
+        assertThat(PendingSessions.take(USERNAME)).isEqualTo("session-1")
+    }
+
+    @Test
     fun totpReportsUnsupported() {
         engine.loginOutcome = LoginOutcome.TotpRequired
 

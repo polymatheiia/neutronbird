@@ -13,5 +13,7 @@ object PendingSessions {
         sessions[username] = sessionJson
     }
 
+    fun contains(username: String): Boolean = sessions.containsKey(username)
+
     fun take(username: String): String? = sessions.remove(username)
 }

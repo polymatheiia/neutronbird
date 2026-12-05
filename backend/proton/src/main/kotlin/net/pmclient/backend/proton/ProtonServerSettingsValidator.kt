@@ -19,7 +19,6 @@ class ProtonServerSettingsValidator(
 ) : ServerSettingsValidator {
     private val engines = ConcurrentHashMap<String, ProtonEngine>()
 
-    @Suppress("TooGenericExceptionCaught")
     override fun checkServerSettings(
         serverSettings: ServerSettings,
         authStateStorage: AuthStateStorage?,
@@ -28,6 +27,17 @@ class ProtonServerSettingsValidator(
         val password = serverSettings.password
             ?: return ServerSettingsValidationResult.AuthenticationError("Password required")
 
+        // Setup validates the incoming and the outgoing settings; both describe the same Proton account, and a
+        // second login would orphan the first session.
+        return if (PendingSessions.contains(username)) {
+            ServerSettingsValidationResult.Success
+        } else {
+            login(username, password)
+        }
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    private fun login(username: String, password: String): ServerSettingsValidationResult {
         val engine = engines.getOrPut(username, engineFactory)
         return try {
             when (val outcome = engine.login(username, password)) {
