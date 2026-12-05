@@ -11,7 +11,11 @@ class FakeProtonEngine : ProtonEngine {
     val calls: MutableList<String> = mutableListOf()
 
     var loginOutcome: LoginOutcome = LoginOutcome.Success("session")
-    var resumeError: ProtonAuthException? = null
+    var resumeError: Exception? = null
+
+    /** When set, [resume] reports this rotated session to the listener, as the real engine does. */
+    var rotateOnResume: String? = null
+    var fetchError: Exception? = null
     var resumedSession: String? = null
     var listener: ((String) -> Unit)? = null
     var lastListLimit: Int? = null
@@ -29,6 +33,7 @@ class FakeProtonEngine : ProtonEngine {
     override fun resume(sessionJson: String) {
         calls += "resume $sessionJson"
         resumeError?.let { throw it }
+        rotateOnResume?.let { listener?.invoke(it) }
         resumedSession = sessionJson
     }
 
@@ -44,6 +49,7 @@ class FakeProtonEngine : ProtonEngine {
     }
 
     override fun fetchRfc822(messageId: String): ByteArray {
+        fetchError?.let { throw it }
         return rfc822[messageId] ?: error("no message $messageId")
     }
 

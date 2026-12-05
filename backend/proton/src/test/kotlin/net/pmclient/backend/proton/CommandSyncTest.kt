@@ -6,6 +6,7 @@ import assertk.assertions.containsExactly
 import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.containsOnly
 import assertk.assertions.doesNotContain
+import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import com.fsck.k9.backend.api.BackendFolder.MoreMessages
 import com.fsck.k9.backend.api.FolderInfo
@@ -138,6 +139,17 @@ class CommandSyncTest {
         assertThat(folder().getMessageServerIds()).containsExactlyInAnyOrder("m1", "m3")
         assertThat(listener.events.last()).isEqualTo("finished")
         assertThat(listener.events.map { it.substringBefore(' ') }).doesNotContain("failed")
+    }
+
+    @Test
+    fun authErrorDuringFetchFailsSync() = runTest {
+        remote(meta("m1"))
+        engine.fetchError = ProtonAuthException("Proton session expired")
+
+        sync()
+
+        assertThat(listener.events).containsExactly("failed Proton session expired")
+        assertThat(folder().getMessageServerIds()).isEmpty()
     }
 
     private suspend fun sync() = command.sync(INBOX, syncConfig, listener)

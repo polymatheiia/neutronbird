@@ -42,4 +42,4 @@ sealed interface LoginOutcome {
 }
 
 /** The Proton session is invalid and an interactive login is needed. */
-class ProtonAuthException(message: String) : Exception(message)
+class ProtonAuthException(override val message: String) : Exception(message)

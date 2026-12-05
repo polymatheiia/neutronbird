@@ -27,6 +27,14 @@ internal class CommandSync(
     suspend fun sync(folderServerId: String, syncConfig: SyncConfig, listener: SyncListener) {
         listener.syncStarted(folderServerId)
 
+        try {
+            syncFolder(folderServerId, syncConfig, listener)
+        } catch (e: ProtonAuthException) {
+            listener.syncFailed(folderServerId, e.message, e)
+        }
+    }
+
+    private suspend fun syncFolder(folderServerId: String, syncConfig: SyncConfig, listener: SyncListener) {
         val engine = engineProvider()
         val backendFolder = backendStorage.getFolder(folderServerId)
 
@@ -58,7 +66,10 @@ internal class CommandSync(
         listener.syncFinished(folderServerId)
     }
 
-    /** Saves the message; a message that cannot be fetched or parsed is logged and skipped. */
+    /**
+     * Saves the message; a message that cannot be fetched or parsed is logged and skipped.
+     * An invalid session fails the whole sync instead.
+     */
     @Suppress("TooGenericExceptionCaught")
     private suspend fun download(engine: ProtonEngine, backendFolder: BackendFolder, meta: ProtonMessageMeta): Boolean {
         try {
@@ -71,6 +82,8 @@ internal class CommandSync(
             backendFolder.saveMessage(message, MessageDownloadState.FULL)
             return true
         } catch (e: CancellationException) {
+            throw e
+        } catch (e: ProtonAuthException) {
             throw e
         } catch (e: Exception) {
             logger.warn(TAG, e) { "Skipping message ${meta.id}: ${e.message}" }

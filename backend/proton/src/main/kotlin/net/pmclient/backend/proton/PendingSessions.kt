@@ -1,0 +1,17 @@
+package net.pmclient.backend.proton
+
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Hands the session created while validating a new account to that account's first backend
+ * start, so setup does not log in twice. Held in memory only; [take] removes the entry.
+ */
+object PendingSessions {
+    private val sessions = ConcurrentHashMap<String, String>()
+
+    fun put(username: String, sessionJson: String) {
+        sessions[username] = sessionJson
+    }
+
+    fun take(username: String): String? = sessions.remove(username)
+}
