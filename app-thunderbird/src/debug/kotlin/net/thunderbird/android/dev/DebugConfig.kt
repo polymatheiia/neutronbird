@@ -6,6 +6,7 @@ import app.k9mail.autodiscovery.proton.ProtonAutoDiscovery
 import com.fsck.k9.mail.server.ServerSettingsValidator
 import net.pmclient.backend.proton.ProtonServerSettingsValidator
 import net.thunderbird.android.dev.proton.GoProtonEngine
+import net.thunderbird.android.dev.proton.KeystoreSessionCipher
 import net.thunderbird.android.dev.proton.ProtonBackendFactory
 import net.thunderbird.backend.api.BackendFactory
 import net.thunderbird.core.featureflag.inject.qualifier.InjectQualifier
@@ -25,6 +26,8 @@ fun Module.developmentModuleAdditions() {
             accountManager = get(),
             backendStorageFactory = get(),
             logger = get(),
+            engineFactory = { GoProtonEngine() },
+            cipherFactory = { id -> KeystoreSessionCipher(id.value.toString().encodeToByteArray()) },
         )
     }
     single<Map<String, BackendFactory>>(named("developmentBackends")) {

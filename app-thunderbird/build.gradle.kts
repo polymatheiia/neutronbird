@@ -279,6 +279,9 @@ dependencies {
     testImplementation(projects.feature.changelog.internal)
     testImplementation(projects.feature.thundermail.internal)
 
+    testDebugImplementation(projects.core.android.account.fake)
+    testDebugImplementation(projects.backend.testing)
+
     testImplementation(libs.appauth)
     testImplementation(libs.robolectric)
 

@@ -32,8 +32,10 @@ class ProtonSessionManager(
     private var started = false
     private var authFailure: ProtonAuthException? = null
 
-    /** True when any session value is stored, readable or not. */
-    @Synchronized
+    /**
+     * True when any session value is stored, readable or not. Not synchronized: it only reads
+     * [storage], and must not wait for a network login that holds the monitor in [engine].
+     */
     fun hasStoredSession(): Boolean = storage.getExtraString(SESSION_KEY) != null
 
     @Synchronized
