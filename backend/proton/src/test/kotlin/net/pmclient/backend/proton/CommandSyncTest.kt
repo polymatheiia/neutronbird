@@ -8,7 +8,10 @@ import assertk.assertions.containsOnly
 import assertk.assertions.doesNotContain
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import assertk.assertions.isNotNull
+import com.fsck.k9.backend.api.BackendFolder
 import com.fsck.k9.backend.api.BackendFolder.MoreMessages
+import com.fsck.k9.backend.api.BackendStorage
 import com.fsck.k9.backend.api.FolderInfo
 import com.fsck.k9.backend.api.SyncConfig
 import com.fsck.k9.backend.api.SyncConfig.ExpungePolicy
@@ -16,6 +19,7 @@ import com.fsck.k9.backend.api.updateFolders
 import com.fsck.k9.mail.FolderType
 import com.fsck.k9.mail.internet.BinaryTempFileBody
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import net.thunderbird.components.core.logging.testing.TestLogger
 import net.thunderbird.core.common.mail.Flag
@@ -26,7 +30,8 @@ class CommandSyncTest {
     private val storage = InMemoryBackendStorage()
     private val engine = FakeProtonEngine()
     private val listener = RecordingSyncListener()
-    private val command = CommandSync(storage, { engine }, TestLogger())
+    private val checkedAt = mutableListOf<Long>()
+    private val command = CommandSync(recordingLastChecked(storage), { engine }, TestLogger())
 
     @Before
     fun setUp() {
@@ -150,6 +155,64 @@ class CommandSyncTest {
 
         assertThat(listener.events).containsExactly("failed Proton session expired")
         assertThat(folder().getMessageServerIds()).isEmpty()
+    }
+
+    @Test
+    fun ioErrorWhileListingFailsSync() = runTest {
+        engine.listError = IOException("PMNET: offline")
+
+        sync()
+
+        assertThat(listener.events).containsExactly("failed PMNET: offline")
+    }
+
+    @Test
+    fun unexpectedErrorWhileListingFailsSync() = runTest {
+        engine.listError = IllegalStateException("engine bug")
+
+        sync()
+
+        assertThat(listener.events).containsExactly("failed engine bug")
+        assertThat(listener.failure?.second).isNotNull()
+    }
+
+    @Test
+    fun ioErrorDuringFetchFailsSyncWithoutMarkingChecked() = runTest {
+        remote(meta("m1"), meta("m2"))
+        engine.fetchError = IOException("PMNET: connection lost")
+
+        sync()
+
+        assertThat(listener.events).containsExactly("failed PMNET: connection lost")
+        assertThat(listener.events).doesNotContain("finished")
+        assertThat(checkedAt).isEmpty()
+        assertThat(folder().getMessageServerIds()).isEmpty()
+    }
+
+    @Test
+    fun duplicateIdsInListingAreSavedOnce() = runTest {
+        // Paging by index while mail arrives can list the same message on two pages.
+        remote(meta("m1"), meta("m2"), meta("m1"))
+
+        sync()
+
+        assertThat(folder().getMessageServerIds()).containsExactlyInAnyOrder("m1", "m2")
+        assertThat(listener.events.filter { it.startsWith("new ") }).containsExactly("new m1", "new m2")
+        assertThat(engine.fetched).containsExactly("m1", "m2")
+    }
+
+    /** Wraps [delegate] so the tests can see whether a sync stamped a folder as checked. */
+    private fun recordingLastChecked(delegate: BackendStorage) = object : BackendStorage by delegate {
+        override fun getFolder(folderServerId: String): BackendFolder {
+            val folder = delegate.getFolder(folderServerId)
+
+            return object : BackendFolder by folder {
+                override fun setLastChecked(timestamp: Long) {
+                    checkedAt += timestamp
+                    folder.setLastChecked(timestamp)
+                }
+            }
+        }
     }
 
     private suspend fun sync() = command.sync(INBOX, syncConfig, listener)

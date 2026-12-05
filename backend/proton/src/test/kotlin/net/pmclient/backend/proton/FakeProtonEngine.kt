@@ -10,12 +10,18 @@ class FakeProtonEngine : ProtonEngine {
     val rfc822: MutableMap<String, ByteArray> = mutableMapOf()
     val calls: MutableList<String> = mutableListOf()
 
+    /** Ids passed to [fetchRfc822], in order. */
+    val fetched: MutableList<String> = mutableListOf()
+
     var loginOutcome: LoginOutcome = LoginOutcome.Success("session")
     var resumeError: Exception? = null
 
     /** When set, [resume] reports this rotated session to the listener, as the real engine does. */
     var rotateOnResume: String? = null
     var fetchError: Exception? = null
+
+    /** Thrown by [listMessages] when set. */
+    var listError: Exception? = null
 
     /** Thrown by setRead, setStarred, move and delete when set. */
     var mutationError: Exception? = null
@@ -53,11 +59,13 @@ class FakeProtonEngine : ProtonEngine {
     override fun listFolders(): List<ProtonFolder> = folders
 
     override fun listMessages(labelId: String, limit: Int): List<ProtonMessageMeta> {
+        listError?.let { throw it }
         lastListLimit = limit
         return messages[labelId].orEmpty().take(limit)
     }
 
     override fun fetchRfc822(messageId: String): ByteArray {
+        fetched += messageId
         fetchError?.let { throw it }
         return rfc822[messageId] ?: error("no message $messageId")
     }
