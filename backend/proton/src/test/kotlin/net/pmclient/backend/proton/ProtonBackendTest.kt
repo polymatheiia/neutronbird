@@ -101,12 +101,24 @@ class ProtonBackendTest {
     }
 
     @Test
-    fun markAllAsReadUsesLocalIds() = runTest {
+    fun markAllAsReadMarksUnreadMessagesOnTheServer() = runTest {
+        // m3 is older than the local window: only the server knows it.
         saveLocal("m1")
+        engine.messages[INBOX] = listOf(meta("m1"), meta("m2", unread = false), meta("m3"))
 
         testSubject.markAllAsRead(INBOX)
 
-        assertThat(mutations()).containsExactly("setRead [m1] true")
+        assertThat(engine.lastListLimit).isEqualTo(Int.MAX_VALUE)
+        assertThat(mutations()).containsExactly("setRead [m1, m3] true")
+    }
+
+    @Test
+    fun markAllAsReadWithNothingUnreadMakesNoCall() {
+        engine.messages[INBOX] = listOf(meta("m1", unread = false))
+
+        testSubject.markAllAsRead(INBOX)
+
+        assertThat(mutations()).isEmpty()
     }
 
     @Test
@@ -185,8 +197,8 @@ class ProtonBackendTest {
         storage.getFolder(INBOX).saveMessage(message, MessageDownloadState.PARTIAL)
     }
 
-    private fun meta(id: String) =
-        ProtonMessageMeta(id, time = 1_764_835_200, unread = true, starred = false, replied = false)
+    private fun meta(id: String, unread: Boolean = true) =
+        ProtonMessageMeta(id, time = 1_764_835_200, unread = unread, starred = false, replied = false)
 
     private fun rfc822(id: String): ByteArray =
         (

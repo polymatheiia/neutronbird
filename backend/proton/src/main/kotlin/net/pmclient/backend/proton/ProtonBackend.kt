@@ -76,9 +76,12 @@ class ProtonBackend(
         }
     }
 
+    /** Marks the whole folder read on the server, including messages older than the local window. */
     override fun markAllAsRead(folderServerId: String) {
-        val ids = backendStorage.getFolder(folderServerId).getMessageServerIds().toList()
-        remote { setRead(ids, true) }
+        remote {
+            val unreadIds = listMessages(folderServerId, Int.MAX_VALUE).filter { it.unread }.map { it.id }
+            if (unreadIds.isNotEmpty()) setRead(unreadIds, true)
+        }
     }
 
     override fun deleteMessages(folderServerId: String, messageServerIds: List<String>) {
