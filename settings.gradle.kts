@@ -265,6 +265,7 @@ include(
     ":backend:pop3",
     ":backend:jmap",
     ":backend:demo",
+    ":backend:proton",
 )
 
 include(
