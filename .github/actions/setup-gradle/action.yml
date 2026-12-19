@@ -13,6 +13,9 @@ outputs:
   cache-primary-key:
     description: 'Key to save the Gradle cache under. Empty if the cache is disabled.'
     value: ${{ steps.restore-gradle-cache.outputs.cache-primary-key }}
+  cache-matched-key:
+    description: 'Key of the restored Gradle cache. Empty if nothing was restored.'
+    value: ${{ steps.restore-gradle-cache.outputs.cache-matched-key }}
 runs:
   using: 'composite'
   steps:

@@ -29,8 +29,10 @@ concurrency:
 jobs:
   build-common:
     name: Build - Common code
-    # Run this job only when it would contribute to the cache
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    # Seeds the Gradle cache on main and on pull requests, so the other jobs
+    # restore dependencies instead of all downloading them from Maven Central
+    # at once (which gets rate limited with HTTP 429).
+    if: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
 
@@ -50,27 +52,47 @@ jobs:
         id: setup-gradle
         uses: ./.github/actions/setup-gradle
 
+      # On pull requests, skip seeding when a cache for the current build files already exists.
+      - name: Check for an up-to-date cache
+        id: cache-check
+        env:
+          PRIMARY_KEY: ${{ steps.setup-gradle.outputs.cache-primary-key }}
+          MATCHED_KEY: ${{ steps.setup-gradle.outputs.cache-matched-key }}
+        run: |
+          prefix="${PRIMARY_KEY%-*}-"
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" && -n "$MATCHED_KEY" && "$MATCHED_KEY" == "$prefix"* ]]; then
+            echo "seed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "seed=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Prime configuration and dependency cache
+        if: ${{ steps.cache-check.outputs.seed == 'true' }}
         run: ./gradlew --no-daemon help
 
       - name: Assemble common
+        if: ${{ steps.cache-check.outputs.seed == 'true' }}
         run: ./gradlew :app-common:assemble
 
       - name: Download all dependencies
+        if: ${{ steps.cache-check.outputs.seed == 'true' }}
         continue-on-error: true
         run: |
           ./gradlew --init-script .github/ci-resolve-dependencies.init.gradle.kts resolveAllDependencies \
                     -Dorg.gradle.unsafe.isolated-projects=false --no-configuration-cache
 
       - name: Show disk usage
+        if: ${{ steps.cache-check.outputs.seed == 'true' }}
         uses: ./.github/actions/disk-usage
 
       - name: Prepare Gradle cache
+        if: ${{ steps.cache-check.outputs.seed == 'true' }}
         run: |
           ./gradlew --stop || true
           find ~/.gradle/caches -name '*.lock' -type f -delete || true
 
       - name: Save Gradle cache
+        if: ${{ steps.cache-check.outputs.seed == 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -80,6 +102,9 @@ jobs:
 
   build-k9:
     name: Build - K9 application
+    needs: build-common
+    # Run even if seeding the cache failed; it only speeds things up.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -108,6 +133,9 @@ jobs:
 
   build-thunderbird:
     name: Build - Thunderbird application
+    needs: build-common
+    # Run even if seeding the cache failed; it only speeds things up.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -140,6 +168,9 @@ jobs:
 
   build-ui-catalog:
     name: Build - UI-catalog application
+    needs: build-common
+    # Run even if seeding the cache failed; it only speeds things up.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -156,6 +187,9 @@ jobs:
 
   quality-unit-test:
     name: Quality - Unit tests
+    needs: build-common
+    # Run even if seeding the cache failed; it only speeds things up.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -172,6 +206,9 @@ jobs:
 
   quality-lint:
     name: Quality - Lint
+    needs: build-common
+    # Run even if seeding the cache failed; it only speeds things up.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
