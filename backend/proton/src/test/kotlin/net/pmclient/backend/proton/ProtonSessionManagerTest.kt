@@ -107,7 +107,7 @@ class ProtonSessionManagerTest {
         storeEncrypted("s1")
         engine.resumeError = ProtonAuthException("PMAUTH: refresh rejected")
         val testSubject = manager()
-        assertFailure { testSubject.engine() }
+        assertFailure { testSubject.engine() }.isInstanceOf<ProtonAuthException>()
 
         assertFailure { testSubject.engine() }.isInstanceOf<ProtonAuthException>()
 
