@@ -5,10 +5,11 @@ import assertk.assertThat
 import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.isEqualTo
 import com.fsck.k9.mail.FolderType
+import net.thunderbird.components.core.logging.testing.TestLogger
 import org.junit.Test
 
 class CommandRefreshFolderListTest {
-    private val storage = InMemoryBackendStorage()
+    private val storage = InMemoryBackendStorage(TestLogger())
     private val engine = FakeProtonEngine()
     private val command = CommandRefreshFolderList(storage) { engine }
 

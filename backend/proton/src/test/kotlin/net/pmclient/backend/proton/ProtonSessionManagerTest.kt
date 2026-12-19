@@ -27,7 +27,7 @@ import org.junit.After
 import org.junit.Test
 
 class ProtonSessionManagerTest {
-    private val storage = InMemoryBackendStorage()
+    private val storage = InMemoryBackendStorage(TestLogger())
     private val engine = FakeProtonEngine()
     private val cipher = FakeSessionCipher()
     private var enginesCreated = 0

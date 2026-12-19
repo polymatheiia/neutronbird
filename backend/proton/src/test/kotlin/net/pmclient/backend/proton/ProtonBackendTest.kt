@@ -28,7 +28,7 @@ import org.junit.Before
 import org.junit.Test
 
 class ProtonBackendTest {
-    private val storage = InMemoryBackendStorage()
+    private val storage = InMemoryBackendStorage(TestLogger())
     private val engine = FakeProtonEngine()
     private val cipher = FakeSessionCipher()
     private val testSubject = backend(engine)
@@ -204,7 +204,7 @@ class ProtonBackendTest {
     private fun mutations() = engine.calls.filterNot { it.startsWith("resume ") || it.startsWith("login ") }
 
     private suspend fun saveLocal(id: String, vararg flags: Flag) {
-        val message = MimeMessage.parseMimeMessage(rfc822(id).inputStream(), false)
+        val message = MimeMessage.parseMimeMessage(rfc822(id).inputStream(), false, TestLogger())
         message.uid = id
         for (flag in flags) message.setFlag(flag, true)
         storage.getFolder(INBOX).saveMessage(message, MessageDownloadState.PARTIAL)

@@ -35,7 +35,7 @@ private val PROTON_FLAGS = setOf(Flag.SEEN, Flag.FLAGGED, Flag.ANSWERED)
 class ProtonBackend(
     private val backendStorage: BackendStorage,
     private val sessions: ProtonSessionManager,
-    logger: Logger,
+    private val logger: Logger,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : Backend {
     private val commandSync = CommandSync(backendStorage, sessions::engine, logger)
@@ -148,7 +148,7 @@ class ProtonBackend(
         val backendFolder = backendStorage.getFolder(folderServerId)
         val bytes = remote { fetchRfc822(messageServerId) }
 
-        val message = MimeMessage.parseMimeMessage(bytes.inputStream(), false)
+        val message = MimeMessage.parseMimeMessage(bytes.inputStream(), false, logger)
         message.uid = messageServerId
         for (flag in backendFolder.getMessageFlags(messageServerId) intersect PROTON_FLAGS) {
             message.setFlag(flag, true)
