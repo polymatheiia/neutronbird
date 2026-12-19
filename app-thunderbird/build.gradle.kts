@@ -14,13 +14,13 @@ android {
     namespace = "net.thunderbird.android"
 
     defaultConfig {
-        applicationId = "net.thunderbird.android"
-        testApplicationId = "net.thunderbird.android.tests"
+        applicationId = "net.pmclient.neutronbird"
+        testApplicationId = "net.pmclient.neutronbird.tests"
 
         versionCode = 4
         versionName = "28.0"
 
-        buildConfigField("String", "CLIENT_INFO_APP_NAME", "\"Thunderbird for Android\"")
+        buildConfigField("String", "CLIENT_INFO_APP_NAME", "\"Neutronbird\"")
     }
 
     androidResources {
@@ -264,9 +264,9 @@ dependencies {
     "dailyImplementation"(projects.backend.demo)
     debugImplementation(projects.feature.autodiscovery.demo)
     "dailyImplementation"(projects.feature.autodiscovery.demo)
-    debugImplementation(projects.backend.proton)
-    debugImplementation(projects.feature.autodiscovery.proton)
-    debugImplementation(files("libs/pmengine.aar"))
+    implementation(projects.backend.proton)
+    implementation(projects.feature.autodiscovery.proton)
+    implementation(files("libs/pmengine.aar"))
 
     "fossImplementation"(projects.feature.funding.link)
 

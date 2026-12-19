@@ -59,6 +59,7 @@ class KeystoreSessionCipher(private val associatedData: ByteArray) : SessionCiph
      * ([ProviderException]) exceptions alike; the contract allows only [SessionCipherException].
      * The cause is attached, the message never carries secret material.
      */
+    @Suppress("ThrowsCount") // Each failure type maps to its own exception.
     private inline fun <T> wrapFailures(message: String, block: () -> T): T {
         try {
             return block()

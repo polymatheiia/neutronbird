@@ -13,6 +13,7 @@ import net.pmclient.pmengine.Pmengine
  * [ProtonEngine] on top of the gomobile engine (`libs/pmengine.aar`). Engine errors are mapped by [EngineContract]:
  * "PMAUTH:" → ProtonAuthException, "PMNET:" → IOException.
  */
+@Suppress("TooManyFunctions") // One method per engine call, mirroring the ProtonEngine interface.
 class GoProtonEngine : ProtonEngine {
     private val engine = Pmengine.newEngine(Pmengine.DefaultAPIURL, Pmengine.DefaultAppVersion)
 
