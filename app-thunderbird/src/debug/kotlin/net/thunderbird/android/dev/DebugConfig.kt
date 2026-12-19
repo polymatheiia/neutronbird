@@ -3,12 +3,10 @@ package net.thunderbird.android.dev
 import app.k9mail.autodiscovery.api.AutoDiscovery
 import app.k9mail.autodiscovery.demo.DemoAutoDiscovery
 import app.k9mail.autodiscovery.proton.ProtonAutoDiscovery
-import com.fsck.k9.mail.server.ServerSettingsValidator
-import net.pmclient.backend.proton.ProtonServerSettingsValidator
-import net.thunderbird.android.dev.proton.GoProtonEngine
-import net.thunderbird.android.dev.proton.KeystoreSessionCipher
 import net.thunderbird.android.dev.proton.ProtonBackendFactory
+import net.thunderbird.android.dev.proton.protonModuleAdditions
 import net.thunderbird.backend.api.BackendFactory
+import net.thunderbird.core.common.mail.Protocols
 import net.thunderbird.core.featureflag.inject.qualifier.InjectQualifier
 import net.thunderbird.core.featureflag.provider.CatalogFeatureFlagProvider
 import net.thunderbird.core.featureflag.provider.RuntimeDebugOverrideFeatureFlagProvider
@@ -16,32 +14,21 @@ import org.koin.core.module.Module
 import org.koin.core.qualifier.named
 
 fun Module.developmentModuleAdditions() {
+    protonModuleAdditions()
     single {
         DemoBackendFactory(
             backendStorageFactory = get(),
-        )
-    }
-    single {
-        ProtonBackendFactory(
-            accountManager = get(),
-            backendStorageFactory = get(),
             logger = get(),
-            engineFactory = { GoProtonEngine() },
-            cipherFactory = { id -> KeystoreSessionCipher(id.value.toString().encodeToByteArray()) },
         )
     }
     single<Map<String, BackendFactory>>(named("developmentBackends")) {
         mapOf(
             "demo" to get<DemoBackendFactory>(),
-            "proton" to get<ProtonBackendFactory>(),
+            Protocols.PROTON to get<ProtonBackendFactory>(),
         )
     }
     single<List<AutoDiscovery>>(named("extraAutoDiscoveries")) {
         listOf(ProtonAutoDiscovery(), DemoAutoDiscovery())
-    }
-    // A single: the validator keeps the login engine between human-verification retries.
-    single<Map<String, ServerSettingsValidator>>(named("extraValidators")) {
-        mapOf("proton" to ProtonServerSettingsValidator { GoProtonEngine() })
     }
     single {
         RuntimeDebugOverrideFeatureFlagProvider(

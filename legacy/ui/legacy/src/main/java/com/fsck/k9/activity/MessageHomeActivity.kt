@@ -17,6 +17,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.ActionBar
 import androidx.appcompat.view.ActionMode
+import androidx.core.net.toUri
 import androidx.core.view.isGone
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.drawerlayout.widget.DrawerLayout.DrawerListener
@@ -53,24 +54,28 @@ import com.fsck.k9.view.ViewSwitcher
 import com.fsck.k9.view.ViewSwitcher.OnSwitchCompleteListener
 import com.google.android.material.textview.MaterialTextView
 import kotlinx.coroutines.launch
+import net.thunderbird.components.core.logging.Logger
 import net.thunderbird.core.android.account.LegacyAccount
 import net.thunderbird.core.android.account.LegacyAccountManager
 import net.thunderbird.core.android.common.startup.DatabaseUpgradeInterceptor
 import net.thunderbird.core.featureflag.keys.GeneratedFeatureFlagKey
 import net.thunderbird.core.featureflag.provider.evaluator.MultiFeatureFlagProviderEvaluator
-import net.thunderbird.components.core.logging.Logger
 import net.thunderbird.core.preference.GeneralSettingsManager
 import net.thunderbird.core.preference.SplitViewMode
 import net.thunderbird.core.preference.interaction.PostMarkAsUnreadNavigation
 import net.thunderbird.core.preference.interaction.PostRemoveNavigation
 import net.thunderbird.core.preference.storage.StorageProvider
-import net.thunderbird.feature.account.AccountIdFactory
-import net.thunderbird.feature.account.usecase.GetDefaultAccountId
 import net.thunderbird.feature.account.AccountId
+import net.thunderbird.feature.account.AccountIdFactory
+import net.thunderbird.feature.account.UnifiedAccountId
+import net.thunderbird.feature.account.usecase.GetDefaultAccountId
 import net.thunderbird.feature.funding.api.FundingManager
+import net.thunderbird.feature.funding.api.FundingType
+import net.thunderbird.feature.mail.folder.FolderId
+import net.thunderbird.feature.mail.folder.FolderIdFactory
 import net.thunderbird.feature.mail.folder.FolderRole
 import net.thunderbird.feature.mail.folder.FolderType
-import net.thunderbird.feature.funding.api.FundingType
+import net.thunderbird.feature.mail.folder.LegacyFolderIdFactory
 import net.thunderbird.feature.navigation.drawer.api.NavigationDrawer
 import net.thunderbird.feature.navigation.drawer.dropdown.DropDownDrawer
 import net.thunderbird.feature.search.legacy.LocalMessageSearch
@@ -80,7 +85,6 @@ import net.thunderbird.feature.search.legacy.api.MessageSearchField
 import net.thunderbird.feature.search.legacy.api.SearchAttribute
 import net.thunderbird.feature.search.legacy.api.SearchCondition
 import net.thunderbird.feature.search.legacy.serialization.LocalMessageSearchSerializer
-import net.thunderbird.legacy.logging.Log
 import org.koin.android.ext.android.inject
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -504,7 +508,7 @@ open class MessageHomeActivity :
                 }
                 val account = accountManager.findById(accountId)
                 if (account == null) {
-                    Log.d(TAG, "Account %s not found.", accountId)
+                    logger.debug(tag = TAG) { "Account $accountId not found." }
                     return LaunchData(createDefaultLocalSearch())
                 }
 
@@ -572,8 +576,9 @@ open class MessageHomeActivity :
                 if (searchAccountIdRaw != null) {
                     search.addAccountId(AccountIdFactory.of(searchAccountIdRaw))
                     // searches started from a folder list activity will provide an account, but no folder
-                    if (appData.containsKey(EXTRA_SEARCH_FOLDER)) {
-                        val folderId = appData.getLong(EXTRA_SEARCH_FOLDER)
+                    val folderId = appData.getString(EXTRA_SEARCH_FOLDER)
+                        ?.let { runCatching { FolderIdFactory.of(it) }.getOrNull() }
+                    if (folderId != null) {
                         search.addAllowedFolder(folderId)
                     }
                 } else if (BuildConfig.DEBUG) {
@@ -615,7 +620,7 @@ open class MessageHomeActivity :
             }
 
             return if (search == null) {
-                Log.e(TAG, "No search data found in intent extras.")
+                logger.error(tag = TAG) { "No search data found in intent extras." }
                 LaunchData(createDefaultLocalSearch())
             } else {
                 LaunchData(search = search, account = account, noThreading = noThreading)
@@ -649,7 +654,7 @@ open class MessageHomeActivity :
         if (messageListActivityConfig == null) {
             messageListActivityConfig = MessageListActivityConfig.create(generalSettingsManager)
         } else if (messageListActivityConfig != MessageListActivityConfig.create(generalSettingsManager)) {
-            recreateMessageList(this)
+            recreateMessageList(this, search, noThreading)
         }
 
         if (displayMode != DisplayMode.MESSAGE_VIEW) {
@@ -732,7 +737,7 @@ open class MessageHomeActivity :
         }
     }
 
-    private fun openFolder(accountId: AccountId, folderId: Long) {
+    private fun openFolder(accountId: AccountId, folderId: FolderId) {
         if (displayMode == DisplayMode.SPLIT_VIEW) {
             removeMessageViewContainerFragment()
             showMessageViewPlaceHolder()
@@ -745,7 +750,7 @@ open class MessageHomeActivity :
         performSearch(search)
     }
 
-    private fun openFolderImmediately(accountId: AccountId, folderId: Long) {
+    private fun openFolderImmediately(accountId: AccountId, folderId: FolderId) {
         openFolder(accountId, folderId)
         commitOpenFolderTransaction()
     }
@@ -1052,7 +1057,7 @@ open class MessageHomeActivity :
         // Swallow these events too to avoid the audible notification of a volume change
         if (generalSettingsManager.getConfig().interaction.useVolumeKeysForNavigation) {
             if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
-                Log.v(TAG, "Swallowed key up.")
+                logger.verbose(tag = TAG) { "Swallowed key up." }
                 return true
             }
         }
@@ -1124,7 +1129,8 @@ open class MessageHomeActivity :
 
         val draftsFolderId = account.draftsFolderId
         if (draftsFolderId != null && folderId == draftsFolderId) {
-            displayMode = DisplayMode.MESSAGE_LIST
+            // Drafts open in the composer, not a message view: stay in split view, otherwise show the list
+            if (displayMode != DisplayMode.SPLIT_VIEW) displayMode = DisplayMode.MESSAGE_LIST
             MessageActions.actionEditDraft(this, messageReference)
         } else {
             val fragment = MessageViewContainerFragment.newInstance(
@@ -1220,13 +1226,13 @@ open class MessageHomeActivity :
         return true
     }
 
-    override fun startSearch(query: String, accountId: AccountId?, folderId: Long?): Boolean {
+    override fun startSearch(query: String, accountId: AccountId?, folderId: FolderId?): Boolean {
         // If this search was started from a MessageList of a single folder, pass along that folder info
         // so that we can enable remote search.
         val appData = if (accountId != null && folderId != null) {
             Bundle().apply {
                 putString(EXTRA_SEARCH_ACCOUNT, accountId.toString())
-                putLong(EXTRA_SEARCH_FOLDER, folderId)
+                putString(EXTRA_SEARCH_FOLDER, folderId.toString())
             }
         } else {
             // TODO Handle the case where we're searching from within a search result.
@@ -1597,6 +1603,7 @@ open class MessageHomeActivity :
             noThreading: Boolean,
             newTask: Boolean,
             clearTop: Boolean,
+            clearTask: Boolean = false,
         ): Intent {
             return Intent(context, MessageHomeActivity::class.java).apply {
                 if (search != null) {
@@ -1608,6 +1615,7 @@ open class MessageHomeActivity :
 
                 if (clearTop) addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 if (newTask) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (clearTask) addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
             }
         }
 
@@ -1738,13 +1746,10 @@ open class MessageHomeActivity :
         }
 
         @JvmStatic
-        fun recreateMessageList(context: Context) {
-            val intent = Intent(context, MessageHomeActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
-            }
-
-            context.startActivity(intent)
+        fun recreateMessageList(context: Context, search: LocalMessageSearch?, noThreading: Boolean) {
+            context.startActivity(
+                intentDisplaySearch(context, search, noThreading, newTask = true, clearTop = false, clearTask = true),
+            )
         }
     }
 }

@@ -7,14 +7,13 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeMap;
 
-import com.fsck.k9.CoreResourceProvider;
-import app.k9mail.legacy.di.DI;
 import com.fsck.k9.EmailAddressValidator;
 import com.fsck.k9.preferences.Settings.BooleanSetting;
 import com.fsck.k9.preferences.Settings.InvalidSettingValueException;
 import com.fsck.k9.preferences.Settings.SettingsDescription;
 import com.fsck.k9.preferences.Settings.StringSetting;
 import com.fsck.k9.preferences.Settings.V;
+import net.thunderbird.components.core.logging.Logger;
 
 
 class IdentitySettingsDescriptions {
@@ -50,12 +49,13 @@ class IdentitySettingsDescriptions {
         UPGRADERS = Collections.unmodifiableMap(u);
     }
 
-    static Map<String, Object> validate(int version, Map<String, String> importedSettings, boolean useDefaultValues) {
-        return Settings.validate(version, SETTINGS, importedSettings, useDefaultValues);
+    static Map<String, Object> validate(int version, Map<String, String> importedSettings, boolean useDefaultValues,
+            Logger logger) {
+        return Settings.validate(version, SETTINGS, importedSettings, useDefaultValues, logger);
     }
 
-    public static Map<String, String> convert(Map<String, Object> settings) {
-        return Settings.convert(settings, SETTINGS);
+    public static Map<String, String> convert(Map<String, Object> settings, Logger logger) {
+        return Settings.convert(settings, SETTINGS, logger);
     }
 
     static boolean isEmailAddressValid(String email) {

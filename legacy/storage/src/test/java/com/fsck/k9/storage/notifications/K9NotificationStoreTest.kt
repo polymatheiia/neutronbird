@@ -2,24 +2,26 @@ package com.fsck.k9.storage.notifications
 
 import android.database.sqlite.SQLiteDatabase
 import app.k9mail.legacy.message.controller.MessageReference
+import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.hasSize
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import assertk.assertions.isInstanceOf
 import assertk.assertions.isNull
 import com.fsck.k9.notification.NotificationStoreOperation
 import com.fsck.k9.storage.RobolectricTest
 import com.fsck.k9.storage.messages.createDatabase
 import com.fsck.k9.storage.messages.createLockableDatabaseMock
 import com.fsck.k9.storage.messages.createMessage
-import net.thunderbird.legacy.logging.Log
-import net.thunderbird.components.core.logging.testing.TestLogger
 import net.thunderbird.feature.account.AccountIdFactory
+import net.thunderbird.feature.mail.folder.LegacyFolderIdFactory
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 
 private const val FOLDER_ID = 1L
+private val ACCOUNT_ID = AccountIdFactory.create()
 
 class K9NotificationStoreTest : RobolectricTest() {
     private lateinit var sqliteDatabase: SQLiteDatabase
@@ -29,11 +31,10 @@ class K9NotificationStoreTest : RobolectricTest() {
 
     @Before
     fun setUp() {
-        Log.logger = TestLogger()
 
         sqliteDatabase = createDatabase()
         val lockableDatabase = createLockableDatabaseMock(sqliteDatabase)
-        store = K9NotificationStore(lockableDatabase)
+        store = K9NotificationStore(lockableDatabase, ACCOUNT_ID)
         messageIdOne = sqliteDatabase.createMessage(folderId = FOLDER_ID, uid = "uid-1")
         messageIdTwo = sqliteDatabase.createMessage(folderId = FOLDER_ID, uid = "uid-2")
     }
@@ -122,7 +123,32 @@ class K9NotificationStoreTest : RobolectricTest() {
         assertThat(notification.timestamp).isEqualTo(20L)
     }
 
+    @Test
+    fun `add notification for a message of another account should throw`() {
+        val otherAccountId = AccountIdFactory.create()
+        val operations = listOf(
+            NotificationStoreOperation.Add(
+                messageReference = MessageReference(
+                    accountId = otherAccountId,
+                    LegacyFolderIdFactory.of(otherAccountId.value, FOLDER_ID),
+                    "uid-1",
+                ),
+                notificationId = 42,
+                timestamp = 23L,
+            ),
+        )
+
+        assertFailure {
+            store.persistNotificationChanges(operations)
+        }.isInstanceOf<IllegalArgumentException>()
+        assertThat(sqliteDatabase.readNotifications()).isEmpty()
+    }
+
     private fun createMessageReference(uid: String): MessageReference {
-        return MessageReference(accountId = AccountIdFactory.of("00000000-0000-4000-0000-000000000000"), FOLDER_ID, uid)
+        return MessageReference(
+            accountId = ACCOUNT_ID,
+            LegacyFolderIdFactory.of(ACCOUNT_ID.value, FOLDER_ID),
+            uid,
+        )
     }
 }

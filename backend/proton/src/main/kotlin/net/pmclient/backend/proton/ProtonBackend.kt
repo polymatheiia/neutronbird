@@ -22,7 +22,8 @@ import net.thunderbird.core.common.exception.MessagingException
 import net.thunderbird.core.common.mail.Flag
 import net.thunderbird.feature.mail.folder.api.FolderPathDelimiter
 
-private const val NOT_SUPPORTED = "not supported until Plan 2"
+private const val NOT_SUPPORTED = "not supported by the Proton backend"
+private const val SEND_NOT_SUPPORTED = "Sending is not supported for Proton accounts yet"
 
 /** Flags that Proton keeps per message; the rest are local to Thunderbird. */
 private val PROTON_FLAGS = setOf(Flag.SEEN, Flag.FLAGGED, Flag.ANSWERED)
@@ -35,7 +36,7 @@ private val PROTON_FLAGS = setOf(Flag.SEEN, Flag.FLAGGED, Flag.ANSWERED)
 class ProtonBackend(
     private val backendStorage: BackendStorage,
     private val sessions: ProtonSessionManager,
-    logger: Logger,
+    private val logger: Logger,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : Backend {
     private val commandSync = CommandSync(backendStorage, sessions::engine, logger)
@@ -99,7 +100,7 @@ class ProtonBackend(
         messageServerIds: List<String>,
     ): Map<String, String> {
         remote { move(messageServerIds, sourceFolderServerId, targetFolderServerId) }
-        return messageServerIds.associateWith { it }
+        return messageServerIds.withUnchangedIds()
     }
 
     override fun moveMessagesAndMarkAsRead(
@@ -111,7 +112,7 @@ class ProtonBackend(
             move(messageServerIds, sourceFolderServerId, targetFolderServerId)
             setRead(messageServerIds, true)
         }
-        return messageServerIds.associateWith { it }
+        return messageServerIds.withUnchangedIds()
     }
 
     override fun search(
@@ -141,14 +142,16 @@ class ProtonBackend(
 
     override fun uploadMessage(folderServerId: String, message: Message): String = unsupported()
 
-    override fun sendMessage(message: Message) = unsupported()
+    /** A permanent failure: the outbox shows the message instead of retrying or crashing. */
+    override fun sendMessage(message: Message): Unit =
+        throw MessagingException(SEND_NOT_SUPPORTED, isPermanentFailure = true)
 
     /** Replaces the local copy with the full message, keeping its Proton flags. */
     private suspend fun download(folderServerId: String, messageServerId: String) {
         val backendFolder = backendStorage.getFolder(folderServerId)
         val bytes = remote { fetchRfc822(messageServerId) }
 
-        val message = MimeMessage.parseMimeMessage(bytes.inputStream(), false)
+        val message = MimeMessage.parseMimeMessage(bytes.inputStream(), false, logger)
         message.uid = messageServerId
         for (flag in backendFolder.getMessageFlags(messageServerId) intersect PROTON_FLAGS) {
             message.setFlag(flag, true)
@@ -176,6 +179,9 @@ class ProtonBackend(
         is ProtonAuthException, is IOException, is SessionCipherException -> MessagingException(message, this)
         else -> MessagingException(message, isPermanentFailure = true, cause = this)
     }
+
+    /** A message keeps its Proton id when it moves: the id is the same in every folder. */
+    private fun List<String>.withUnchangedIds(): Map<String, String> = associateWith { it }
 
     private fun unsupported(): Nothing = throw UnsupportedOperationException(NOT_SUPPORTED)
 

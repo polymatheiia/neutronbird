@@ -39,6 +39,7 @@ import net.thunderbird.feature.account.storage.legacy.serializer.ServerSettingsD
 import net.thunderbird.feature.account.storage.profile.AvatarTypeDto;
 import net.thunderbird.feature.mail.folder.api.SpecialFolderSelection;
 import net.thunderbird.feature.notification.NotificationLight;
+import net.thunderbird.components.core.logging.Logger;
 import static com.fsck.k9.preferences.upgrader.AccountSettingsUpgraderTo53.FOLDER_NONE;
 import static net.thunderbird.core.android.account.AccountDefaultsProvider.DEFAULT_MESSAGE_FORMAT_AUTO;
 import static net.thunderbird.core.android.account.AccountDefaultsProvider.DEFAULT_MESSAGE_READ_RECEIPT;
@@ -49,6 +50,14 @@ import static net.thunderbird.core.android.account.AccountDefaultsProvider.DEFAU
 import static net.thunderbird.core.android.account.AccountDefaultsProvider.DEFAULT_SORT_ASCENDING;
 import static net.thunderbird.core.android.account.AccountDefaultsProvider.DEFAULT_STRIP_SIGNATURE;
 import static net.thunderbird.core.android.account.AccountDefaultsProvider.DEFAULT_VISIBLE_LIMIT;
+import static net.thunderbird.feature.account.storage.legacy.LegacyAccountFolderSettingsStorageHandler.DEFAULT_UNIFIED_FOLDERS_INCLUDED;
+import static net.thunderbird.feature.account.storage.legacy.LegacyAccountFolderSettingsStorageHandler.KEY_UNIFIED_FOLDERS_ARCHIVE;
+import static net.thunderbird.feature.account.storage.legacy.LegacyAccountFolderSettingsStorageHandler.KEY_UNIFIED_FOLDERS_DRAFTS;
+import static net.thunderbird.feature.account.storage.legacy.LegacyAccountFolderSettingsStorageHandler.KEY_UNIFIED_FOLDERS_INBOX;
+import static net.thunderbird.feature.account.storage.legacy.LegacyAccountFolderSettingsStorageHandler.KEY_UNIFIED_FOLDERS_INCLUDED;
+import static net.thunderbird.feature.account.storage.legacy.LegacyAccountFolderSettingsStorageHandler.KEY_UNIFIED_FOLDERS_SENT;
+import static net.thunderbird.feature.account.storage.legacy.LegacyAccountFolderSettingsStorageHandler.KEY_UNIFIED_FOLDERS_SPAM;
+import static net.thunderbird.feature.account.storage.legacy.LegacyAccountFolderSettingsStorageHandler.KEY_UNIFIED_FOLDERS_TRASH;
 import static net.thunderbird.feature.account.storage.legacy.LegacyAccountStorageHandler.FOLDER_PATH_DELIMITER_KEY;
 import static net.thunderbird.feature.mail.folder.api.FolderPathDelimiterKt.FOLDER_DEFAULT_PATH_DELIMITER;
 
@@ -313,6 +322,27 @@ class AccountSettingsDescriptions {
             FOLDER_PATH_DELIMITER_KEY,
             Settings.versions(new V(106, new StringSetting(FOLDER_DEFAULT_PATH_DELIMITER)))
         );
+        s.put(KEY_UNIFIED_FOLDERS_INCLUDED, Settings.versions(
+                new V(114, new BooleanSetting(DEFAULT_UNIFIED_FOLDERS_INCLUDED))
+        ));
+        s.put(KEY_UNIFIED_FOLDERS_INBOX, Settings.versions(
+                new V(114, new BooleanSetting(DEFAULT_UNIFIED_FOLDERS_INCLUDED))
+        ));
+        s.put(KEY_UNIFIED_FOLDERS_DRAFTS, Settings.versions(
+                new V(114, new BooleanSetting(DEFAULT_UNIFIED_FOLDERS_INCLUDED))
+        ));
+        s.put(KEY_UNIFIED_FOLDERS_SENT, Settings.versions(
+                new V(114, new BooleanSetting(DEFAULT_UNIFIED_FOLDERS_INCLUDED))
+        ));
+        s.put(KEY_UNIFIED_FOLDERS_ARCHIVE, Settings.versions(
+                new V(114, new BooleanSetting(DEFAULT_UNIFIED_FOLDERS_INCLUDED))
+        ));
+        s.put(KEY_UNIFIED_FOLDERS_SPAM, Settings.versions(
+                new V(114, new BooleanSetting(DEFAULT_UNIFIED_FOLDERS_INCLUDED))
+        ));
+        s.put(KEY_UNIFIED_FOLDERS_TRASH, Settings.versions(
+                new V(114, new BooleanSetting(DEFAULT_UNIFIED_FOLDERS_INCLUDED))
+        ));
         // note that there is no setting for openPgpProvider, because this will have to be set up together
         // with the actual provider after import anyways.
 
@@ -332,12 +362,13 @@ class AccountSettingsDescriptions {
         UPGRADERS = Collections.unmodifiableMap(u);
     }
 
-    static Map<String, Object> validate(int version, Map<String, String> importedSettings, boolean useDefaultValues) {
-        return Settings.validate(version, SETTINGS, importedSettings, useDefaultValues);
+    static Map<String, Object> validate(int version, Map<String, String> importedSettings, boolean useDefaultValues,
+            Logger logger) {
+        return Settings.validate(version, SETTINGS, importedSettings, useDefaultValues, logger);
     }
 
-    public static Map<String, String> convert(Map<String, Object> settings) {
-        return Settings.convert(settings, SETTINGS);
+    public static Map<String, String> convert(Map<String, Object> settings, Logger logger) {
+        return Settings.convert(settings, SETTINGS, logger);
     }
 
     private static class IntegerResourceSetting extends PseudoEnumSetting<Integer> {

@@ -27,6 +27,13 @@ data class ServerSettings @JvmOverloads constructor(
         require(password?.contains(LINE_BREAK) != true) { "password must not contain line break" }
     }
 
+    /**
+     * False for accounts that authenticate without a password (e.g. with an encrypted session): account creation must
+     * not keep the password that setup collected for validation.
+     */
+    val storesPassword: Boolean
+        get() = extra[EXTRA_STORES_PASSWORD] != "false"
+
     fun newPassword(newPassword: String?): ServerSettings {
         return this.copy(password = newPassword)
     }
@@ -41,6 +48,8 @@ data class ServerSettings @JvmOverloads constructor(
     }
 
     companion object {
+        const val EXTRA_STORES_PASSWORD = "storesPassword"
+
         private val LINE_BREAK = "[\\r\\n]".toRegex()
     }
 }

@@ -1,3 +1,6 @@
+import java.net.URI
+import java.security.MessageDigest
+
 plugins {
     id(ThunderbirdPlugins.App.androidCompose)
     alias(libs.plugins.dependency.guard)
@@ -14,13 +17,13 @@ android {
     namespace = "net.thunderbird.android"
 
     defaultConfig {
-        applicationId = "net.thunderbird.android"
-        testApplicationId = "net.thunderbird.android.tests"
+        applicationId = "net.pmclient.neutronbird"
+        testApplicationId = "net.pmclient.neutronbird.tests"
 
-        versionCode = 4
-        versionName = "28.0"
+        versionCode = 1
+        versionName = "0.1.0"
 
-        buildConfigField("String", "CLIENT_INFO_APP_NAME", "\"Thunderbird for Android\"")
+        buildConfigField("String", "CLIENT_INFO_APP_NAME", "\"Neutronbird\"")
     }
 
     androidResources {
@@ -231,6 +234,45 @@ val fullDailyImplementation = configurations.create("fullDailyImplementation")
 val fullBetaImplementation = configurations.create("fullBetaImplementation")
 val fullReleaseImplementation = configurations.create("fullReleaseImplementation")
 
+// The Proton engine (gomobile AAR) is built from github.com/polymatheiia/neutronbird-engine. When `libs/pmengine.aar`
+// is missing (fresh clone, CI), download the pinned release asset and verify its checksum. A locally built AAR
+// (`engine/build-aar.sh`) is used as is. To update: upload the new AAR as an engine release asset, then change both values.
+abstract class FetchPmengine : DefaultTask() {
+    @get:Input
+    abstract val url: Property<String>
+
+    @get:Input
+    abstract val sha256: Property<String>
+
+    // Not an output: a locally built AAR must not be overwritten or invalidated.
+    @get:Internal
+    abstract val target: RegularFileProperty
+
+    @TaskAction
+    fun fetch() {
+        val file = target.get().asFile
+        if (file.exists()) return
+
+        file.parentFile.mkdirs()
+        val tmp = File(file.parentFile, "pmengine.aar.download")
+        URI.create(url.get()).toURL().openStream().use { input -> tmp.outputStream().use { input.copyTo(it) } }
+        val actual = MessageDigest.getInstance("SHA-256").digest(tmp.readBytes())
+            .joinToString("") { "%02x".format(it) }
+        check(actual == sha256.get()) {
+            tmp.delete()
+            "pmengine.aar checksum mismatch: expected ${sha256.get()} but got $actual"
+        }
+        check(tmp.renameTo(file)) { "Could not move the downloaded pmengine.aar into place" }
+    }
+}
+
+val fetchPmengine = tasks.register<FetchPmengine>("fetchPmengine") {
+    description = "Downloads the pinned pmengine.aar if it is not present."
+    url = "https://github.com/polymatheiia/neutronbird-engine/releases/download/pmengine-61f673b/pmengine.aar"
+    sha256 = "fd8ec3e844e36a20b74468ff55b521ef3bfd9ebb1382ad6e11ed61a3259f039e"
+    target = layout.projectDirectory.file("libs/pmengine.aar")
+}
+
 dependencies {
     implementation(projects.appCommon)
     implementation(projects.core.ui.compose.common)
@@ -264,9 +306,9 @@ dependencies {
     "dailyImplementation"(projects.backend.demo)
     debugImplementation(projects.feature.autodiscovery.demo)
     "dailyImplementation"(projects.feature.autodiscovery.demo)
-    debugImplementation(projects.backend.proton)
-    debugImplementation(projects.feature.autodiscovery.proton)
-    debugImplementation(files("libs/pmengine.aar"))
+    implementation(projects.backend.proton)
+    implementation(projects.feature.autodiscovery.proton)
+    implementation(files("libs/pmengine.aar").builtBy(fetchPmengine))
 
     "fossImplementation"(projects.feature.funding.link)
 

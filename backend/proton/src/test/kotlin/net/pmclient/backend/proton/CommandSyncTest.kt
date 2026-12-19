@@ -27,7 +27,7 @@ import org.junit.Before
 import org.junit.Test
 
 class CommandSyncTest {
-    private val storage = InMemoryBackendStorage()
+    private val storage = InMemoryBackendStorage(TestLogger())
     private val engine = FakeProtonEngine()
     private val listener = RecordingSyncListener()
     private val checkedAt = mutableListOf<Long>()

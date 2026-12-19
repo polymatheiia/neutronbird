@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.work.WorkManager
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
-import kotlin.time.ExperimentalTime
 import net.thunderbird.components.core.logging.Logger
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
@@ -19,15 +18,16 @@ internal val jobDiModule = module {
             accountManager = get(),
             mailSyncWorkerManager = get(),
             syncDebugFileLogManager = get(),
+            logger = get(),
         )
     }
     factory {
-        @OptIn(ExperimentalTime::class)
         MailSyncWorkerManager(
             workManager = get(),
             clock = get(),
             syncDebugLogger = get<Logger>(named("syncDebug")),
             generalSettingsManager = get(),
+            logger = get(),
         )
     }
     factory { (parameters: WorkerParameters) ->
@@ -36,6 +36,7 @@ internal val jobDiModule = module {
             accountManager = get(),
             context = get(),
             generalSettingsManager = get(),
+            logger = get(),
             parameters = parameters,
         )
     }

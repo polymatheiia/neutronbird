@@ -12,9 +12,9 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isNotNull
 import assertk.assertions.isTrue
 import com.fsck.k9.mail.Part
+import com.fsck.k9.mail.internet.MimeMessage
 import com.fsck.k9.mailstore.AttachmentViewInfo
 import com.fsck.k9.mailstore.LocalBodyPart
-import com.fsck.k9.mailstore.LocalPart
 import com.fsck.k9.provider.AttachmentTempFileProvider
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -27,7 +27,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import net.thunderbird.core.android.testing.RobolectricTest
 import net.thunderbird.core.common.appConfig.PlatformConfigProvider
-import net.thunderbird.legacy.logging.Log
+import net.thunderbird.components.core.logging.Logger
 import net.thunderbird.components.core.logging.testing.TestLogger
 import net.thunderbird.core.preference.GeneralSettings
 import net.thunderbird.core.preference.GeneralSettingsManager
@@ -55,11 +55,11 @@ class AttachmentControllerTest : RobolectricTest() {
 
     @Before
     fun setUp() {
-        Log.logger = logger
         startKoin {
             modules(
                 module {
                     single<GeneralSettingsManager> { FakeGeneralSettingsManager() }
+                    single<Logger> { this@AttachmentControllerTest.logger }
                 },
             )
         }
@@ -216,8 +216,7 @@ class AttachmentControllerTest : RobolectricTest() {
             part: Part?,
             listener: MessagingListener,
         ) {
-            val localPart = part as? LocalPart
-            listener.loadAttachmentFinished(AccountIdFactory.create(), localPart?.message, part)
+            listener.loadAttachmentFinished(AccountIdFactory.create(), MimeMessage(), checkNotNull(part))
         }
     }
 

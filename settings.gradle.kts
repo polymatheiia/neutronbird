@@ -270,7 +270,6 @@ include(
 )
 
 include(
-    ":legacy:logging",
     ":legacy:common",
     ":legacy:core",
     ":legacy:crypto-openpgp",

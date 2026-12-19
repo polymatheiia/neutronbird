@@ -70,12 +70,13 @@ internal fun ServerValidationContent(
                         onRetry = { onEvent(Event.OnRetryClicked) },
                     )
                 }
-                if (state.error is ServerValidationContract.Error.HumanVerificationRequired) {
+                val error = state.error
+                if (error is ServerValidationContract.Error.HumanVerificationRequired) {
                     item(key = "open_verification") {
                         ListItem {
                             ButtonFilled(
                                 text = stringResource(id = R.string.account_server_validation_button_open_verification),
-                                onClick = { onEvent(Event.OnOpenVerificationClicked) },
+                                onClick = { onEvent(Event.OnOpenVerificationClicked(error.url)) },
                             )
                         }
                     }

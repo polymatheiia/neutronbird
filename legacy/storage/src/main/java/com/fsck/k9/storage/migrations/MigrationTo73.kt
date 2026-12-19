@@ -12,13 +12,20 @@ import com.fsck.k9.controller.MessagingControllerCommands.PendingMoveOrCopy
 import com.fsck.k9.controller.MessagingControllerCommands.PendingSetFlag
 import com.fsck.k9.controller.PendingCommandSerializer
 import com.squareup.moshi.Moshi
+import net.thunderbird.components.core.logging.Logger
 import net.thunderbird.core.android.common.database.map
-import net.thunderbird.legacy.logging.Log
+import net.thunderbird.feature.account.AccountId
+import net.thunderbird.feature.mail.folder.FolderId
+import net.thunderbird.feature.mail.folder.LegacyFolderIdFactory
 
 private const val TAG = "MigrationTo73"
 
-internal class MigrationTo73(private val db: SQLiteDatabase) {
-    private val serializer = PendingCommandSerializer.getInstance()
+internal class MigrationTo73(
+    private val db: SQLiteDatabase,
+    private val logger: Logger,
+    private val accountId: AccountId,
+) {
+    private val serializer = PendingCommandSerializer(accountId)
     private val moshi = Moshi.Builder().build()
     private val legacyAdapters = listOf(
         "append" to moshi.adapter(LegacyPendingAppend::class.java),
@@ -128,14 +135,16 @@ internal class MigrationTo73(private val db: SQLiteDatabase) {
     private fun rewriteOrRemovePendingCommand(
         commandId: Long,
         vararg folderServerIds: String,
-        convertPendingCommand: (folderIds: List<Long>) -> PendingCommand,
+        convertPendingCommand: (folderIds: List<FolderId>) -> PendingCommand,
     ) {
         val folderIds = folderServerIds.map {
             loadFolderId(it)
         }
 
         if (folderIds.any { it == null }) {
-            Log.w(TAG, "Couldn't find folder ID for pending command with database ID $commandId. Removing entry.")
+            logger.warn(tag = TAG) {
+                "Couldn't find folder ID for pending command with database ID $commandId. Removing entry."
+            }
             removePendingCommand(commandId)
         } else {
             val pendingCommand = convertPendingCommand(folderIds.filterNotNull())
@@ -154,10 +163,10 @@ internal class MigrationTo73(private val db: SQLiteDatabase) {
         db.delete("pending_commands", "id = ?", arrayOf(commandId.toString()))
     }
 
-    private fun loadFolderId(folderServerId: String): Long? {
+    private fun loadFolderId(folderServerId: String): FolderId? {
         return db.rawQuery("SELECT id from folders WHERE server_id = ?", arrayOf(folderServerId)).use { cursor ->
             if (cursor.moveToFirst()) {
-                cursor.getLong(0)
+                LegacyFolderIdFactory.of(accountId.value, cursor.getLong(0))
             } else {
                 null
             }

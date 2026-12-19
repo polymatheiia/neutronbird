@@ -10,13 +10,12 @@ private const val SESSION_EXPIRED = "Proton session expired: remove and re-add t
 
 /**
  * Owns one account's engine and its session. The engine is started once: from the stored
- * session, else the session handed over by account setup ([PendingSessions]), else a password
- * login. Every session the engine reports (refresh tokens rotate) is persisted in [storage].
+ * session, else the session handed over by account setup ([pendingSessions]). Every session the
+ * engine reports (refresh tokens rotate) is persisted in [storage].
  *
  * The session is stored only encrypted with [cipher], as `v1:` + Base64 of the ciphertext. A
- * plaintext value left by an earlier version is encrypted and persisted on the first start,
- * before the first resume attempt. A stored value that cannot be decrypted is treated as no
- * session for this start and is left untouched.
+ * stored value that cannot be decrypted is treated as no session for this start and is left
+ * untouched.
  *
  * A failure that needs the user ([ProtonAuthException]) is remembered and rethrown without
  * contacting the server again; other failures (network) are retried on the next call.
@@ -24,39 +23,43 @@ private const val SESSION_EXPIRED = "Proton session expired: remove and re-add t
 class ProtonSessionManager(
     private val storage: BackendStorage,
     private val username: String,
-    private val password: String?,
     private val cipher: SessionCipher,
+    private val pendingSessions: PendingSessions,
     private val engineFactory: () -> ProtonEngine,
 ) {
-    private var instance: ProtonEngine? = null
-    private var started = false
-    private var authFailure: ProtonAuthException? = null
+    private sealed interface State {
+        data object New : State
+        data class Created(val engine: ProtonEngine) : State
+        data class Ready(val engine: ProtonEngine) : State
+        data class Failed(val exception: ProtonAuthException) : State
+    }
 
-    /**
-     * True when any session value is stored, readable or not. Not synchronized: it only reads
-     * [storage], and must not wait for a network login that holds the monitor in [engine].
-     */
-    fun hasStoredSession(): Boolean = storage.getExtraString(SESSION_KEY) != null
+    private var state: State = State.New
 
     @Synchronized
     fun engine(): ProtonEngine {
-        authFailure?.let { throw it }
-
-        val engine = instance ?: engineFactory().also { created ->
-            created.setSessionListener(::persist)
-            instance = created
+        val engine = when (val current = state) {
+            is State.Ready -> return current.engine
+            is State.Failed -> throw current.exception
+            is State.Created -> current.engine
+            State.New -> createEngine()
         }
 
-        if (!started) {
-            try {
-                start(engine)
-            } catch (e: ProtonAuthException) {
-                authFailure = e
-                throw e
-            }
-            started = true
+        try {
+            start(engine)
+        } catch (e: ProtonAuthException) {
+            state = State.Failed(e)
+            throw e
         }
 
+        state = State.Ready(engine)
+        return engine
+    }
+
+    private fun createEngine(): ProtonEngine {
+        val engine = engineFactory()
+        engine.setSessionListener(::persist)
+        state = State.Created(engine)
         return engine
     }
 
@@ -65,20 +68,13 @@ class ProtonSessionManager(
             if (tryResume(engine, stored)) return
         }
 
-        PendingSessions.take(username)?.let { pending ->
+        pendingSessions.take(username)?.let { pending ->
             // Persisted before resuming: the resume rotates the token and reports the new session.
             persist(pending)
             if (tryResume(engine, pending)) return
         }
 
-        val password = password ?: throw ProtonAuthException(SESSION_EXPIRED)
-        when (val outcome = engine.login(username, password)) {
-            is LoginOutcome.Success -> persist(outcome.sessionJson)
-
-            is LoginOutcome.HumanVerificationRequired,
-            LoginOutcome.TotpRequired,
-            -> throw ProtonAuthException(SESSION_EXPIRED)
-        }
+        throw ProtonAuthException(SESSION_EXPIRED)
     }
 
     /** False when the server rejected [sessionJson]; transport errors propagate. */
@@ -92,23 +88,10 @@ class ProtonSessionManager(
     }
 
     /** The stored session JSON, or null when there is none or it cannot be decrypted. */
-    private fun readStoredSession(): String? {
-        val stored = storage.getExtraString(SESSION_KEY)
-        return when {
-            stored == null -> null
-
-            stored.startsWith(ENCRYPTED_PREFIX) -> decrypt(stored.removePrefix(ENCRYPTED_PREFIX))
-
-            else -> {
-                // Legacy plaintext: encrypt it on disk before anything can fail.
-                persist(stored)
-                stored
-            }
-        }
-    }
-
     @OptIn(ExperimentalEncodingApi::class)
-    private fun decrypt(encoded: String): String? {
+    private fun readStoredSession(): String? {
+        val encoded = storage.getExtraString(SESSION_KEY)?.removePrefix(ENCRYPTED_PREFIX) ?: return null
+
         return try {
             cipher.decrypt(Base64.Default.decode(encoded)).decodeToString()
         } catch (_: SessionCipherException) {

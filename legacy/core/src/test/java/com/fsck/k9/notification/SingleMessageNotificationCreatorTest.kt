@@ -13,11 +13,13 @@ import com.fsck.k9.mail.Address
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import net.thunderbird.components.core.logging.testing.TestLogger
 import net.thunderbird.core.android.testing.MockHelper.mockBuilder
 import net.thunderbird.core.android.testing.RobolectricTest
 import net.thunderbird.core.preference.notification.NotificationPreference
 import net.thunderbird.core.preference.notification.NotificationPreferenceManager
 import net.thunderbird.feature.account.AccountIdFactory
+import net.thunderbird.feature.mail.folder.FolderIdFactory
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
@@ -46,6 +48,7 @@ class SingleMessageNotificationCreatorTest : RobolectricTest() {
             lockScreenNotificationCreator = mock(),
             notificationPreferenceManager = notificationPreferenceManager,
             application = ApplicationProvider.getApplicationContext<Application>(),
+            logger = TestLogger(),
         )
     }
 
@@ -83,6 +86,7 @@ class SingleMessageNotificationCreatorTest : RobolectricTest() {
             lockScreenNotificationCreator = mock(),
             notificationPreferenceManager = notificationPreferenceManager,
             application = ApplicationProvider.getApplicationContext<Application>(),
+            logger = TestLogger(),
         )
 
         testSubject.createSingleNotification(
@@ -130,7 +134,7 @@ class SingleMessageNotificationCreatorTest : RobolectricTest() {
             isSilent = true,
             timestamp = 9000,
             content = NotificationContent(
-                messageReference = MessageReference(accountId, 1, "uid"),
+                messageReference = MessageReference(accountId, FolderIdFactory.create(), "uid"),
                 sender = Address("alice@example.com", "Alice"),
                 subject = "Subject",
                 preview = "Preview",

@@ -30,10 +30,12 @@ import net.thunderbird.components.core.logging.Logger
 import net.thunderbird.core.android.account.AccountDefaultsProvider
 import net.thunderbird.core.android.account.LegacyAccount
 import net.thunderbird.core.android.account.LegacyAccountManager
+import net.thunderbird.core.architecture.model.LegacyEntityIdFactory
 import net.thunderbird.core.common.mail.Protocols
 import net.thunderbird.core.featureflag.FeatureFlagProvider
 import net.thunderbird.core.featureflag.keys.GeneratedFeatureFlagKey
 import net.thunderbird.feature.account.AccountId
+import net.thunderbird.feature.account.AccountIdFactory
 import net.thunderbird.feature.account.avatar.AvatarMonogramCreator
 import net.thunderbird.feature.account.storage.profile.AvatarDto
 import net.thunderbird.feature.account.storage.profile.AvatarTypeDto
@@ -41,9 +43,6 @@ import net.thunderbird.feature.account.storage.profile.ProfileDto
 import net.thunderbird.feature.mail.folder.api.SpecialFolderSelection
 
 private const val TAG = "AccountCreator"
-
-// backend:proton exists only in the debug build, so app-common compares against the type string.
-private const val PROTON_SERVER_TYPE = "proton"
 
 // TODO Move to feature/account/setup
 @Suppress("LongParameterList")
@@ -77,16 +76,9 @@ internal class AccountCreator(
     }
 
     internal suspend fun createLegacyAccount(account: Account): LegacyAccount {
-        val accountId = account.id
-        // A Proton account authenticates with its encrypted session, so no password is kept.
-        // AuthType.NONE keeps isMissingCredentials false; PLAIN with a null password would make sync skip the account.
-        val isProton = account.incomingServerSettings.type == PROTON_SERVER_TYPE
-        val incomingServerSettings = account.incomingServerSettings.let {
-            if (isProton) it.withoutStoredPassword() else it
-        }
-        val outgoingServerSettings = account.outgoingServerSettings.let {
-            if (isProton) it.withoutStoredPassword() else it
-        }
+        val accountId = usableAccountId(account.id)
+        val incomingServerSettings = account.incomingServerSettings.withoutPasswordIfNotStored()
+        val outgoingServerSettings = account.outgoingServerSettings.withoutPasswordIfNotStored()
         val profile = ProfileDto(
             id = accountId,
             name = account.options.accountName,
@@ -129,6 +121,21 @@ internal class AccountCreator(
             automaticCheckIntervalMinutes = account.options.checkFrequencyInMinutes,
             displayCount = account.options.messageDisplayCount,
         ).setIncomingServerSettings(incomingServerSettings)
+    }
+
+    /**
+     * Returns [accountId], or a new account ID if its legacy account key is not usable because it is reserved or
+     * collides with the key of an existing account.
+     *
+     * Can be removed once the legacy database is replaced, see [LegacyEntityIdFactory.isUsableAccountId].
+     */
+    private fun usableAccountId(accountId: AccountId): AccountId {
+        val existingAccountUuids = accountManager.findAll().map { it.id.value }
+        var usableAccountId = accountId
+        while (!LegacyEntityIdFactory.isUsableAccountId(usableAccountId.value, existingAccountUuids)) {
+            usableAccountId = AccountIdFactory.create()
+        }
+        return usableAccountId
     }
 
     private suspend fun create(account: Account): AccountId {
@@ -244,7 +251,12 @@ internal class AccountCreator(
     }
 }
 
-private fun ServerSettings.withoutStoredPassword() = copy(password = null, authenticationType = AuthType.NONE)
+/**
+ * An account that authenticates without a password keeps none. AuthType.NONE keeps isMissingCredentials false; PLAIN
+ * with a null password would make sync skip the account.
+ */
+private fun ServerSettings.withoutPasswordIfNotStored() =
+    if (storesPassword) this else copy(password = null, authenticationType = AuthType.NONE)
 
 private fun LegacyAccount.setIncomingServerSettings(serverSettings: ServerSettings): LegacyAccount {
     return if (serverSettings.type == Protocols.IMAP) {

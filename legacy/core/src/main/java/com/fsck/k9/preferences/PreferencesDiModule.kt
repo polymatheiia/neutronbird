@@ -1,6 +1,5 @@
 package com.fsck.k9.preferences
 
-import kotlin.time.ExperimentalTime
 import net.thunderbird.core.preference.DefaultPreferenceChangeBroker
 import net.thunderbird.core.preference.GeneralSettingsManager
 import net.thunderbird.core.preference.PreferenceChangeBroker
@@ -42,6 +41,7 @@ internal val preferencesDiModule = module {
             folderQueryRepository = get(),
             notificationSettingsUpdater = get(),
             filePrefixProvider = get(),
+            logger = get(),
         )
     }
     factory { FolderSettingsProvider(remoteFolderDetailsRepository = get()) }
@@ -156,23 +156,24 @@ internal val preferencesDiModule = module {
         )
     } bind DrawerConfigManager::class
 
-    factory { SettingsFileParser() }
+    factory { SettingsFileParser(logger = get()) }
 
-    factory { GeneralSettingsValidator() }
-    factory { GeneralSettingsUpgrader() }
+    factory { GeneralSettingsValidator(logger = get()) }
+    factory { GeneralSettingsUpgrader(logger = get()) }
     factory {
         GeneralSettingsWriter(
             storageProvider = get(),
             generalSettingsManager = get(),
             changePublisher = get(),
+            logger = get(),
         )
     }
 
-    factory { AccountSettingsValidator() }
+    factory { AccountSettingsValidator(logger = get()) }
 
-    factory { IdentitySettingsUpgrader(generalSettingsManager = get()) }
-    factory { FolderSettingsUpgrader(generalSettingsManager = get()) }
-    factory { ServerSettingsUpgrader(generalSettingsManager = get()) }
+    factory { IdentitySettingsUpgrader(generalSettingsManager = get(), logger = get()) }
+    factory { FolderSettingsUpgrader(generalSettingsManager = get(), logger = get()) }
+    factory { ServerSettingsUpgrader(generalSettingsManager = get(), logger = get()) }
 
     factory {
         AccountSettingsUpgrader(
@@ -180,11 +181,11 @@ internal val preferencesDiModule = module {
             folderSettingsUpgrader = get(),
             serverSettingsUpgrader = get(),
             generalSettingsManager = get(),
+            logger = get(),
         )
     }
 
     factory {
-        @OptIn(ExperimentalTime::class)
         AccountSettingsWriter(
             accountManager = get(),
             storageProvider = get(),
@@ -193,7 +194,8 @@ internal val preferencesDiModule = module {
             serverSettingsDtoSerializer = get(),
             context = get(),
             generalSettingsManager = get(),
-            avatarImageRepository = get()
+            avatarImageRepository = get(),
+            logger = get(),
         )
     }
 
@@ -209,6 +211,7 @@ internal val preferencesDiModule = module {
             generalSettingsWriter = get(),
             accountSettingsWriter = get(),
             unifiedInboxConfigurator = get(),
+            logger = get(),
         )
     }
 

@@ -4,13 +4,15 @@ import app.k9mail.backend.testing.InMemoryBackendStorage
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
-import assertk.assertions.isNull
 import com.fsck.k9.backend.api.BackendStorage
 import com.fsck.k9.mail.AuthType
 import com.fsck.k9.mail.ConnectionSecurity
 import com.fsck.k9.mail.ServerSettings
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.test.Test
 import net.pmclient.backend.proton.LoginOutcome
+import net.pmclient.backend.proton.PendingSessions
 import net.pmclient.backend.proton.ProtonEngine
 import net.pmclient.backend.proton.ProtonFolder
 import net.pmclient.backend.proton.ProtonMessageMeta
@@ -36,9 +38,10 @@ class ProtonBackendFactoryTest {
         accountManager = accountManager,
         backendStorageFactory = object : BackendStorageFactory {
             override fun createBackendStorage(accountId: AccountId): BackendStorage =
-                storages.getOrPut(accountId) { InMemoryBackendStorage() }
+                storages.getOrPut(accountId) { InMemoryBackendStorage(TestLogger()) }
         },
         logger = TestLogger(),
+        pendingSessions = PendingSessions(),
         engineFactory = { RecordingEngine().also { engines += it } },
         cipherFactory = { accountId ->
             cipherAccountIds += accountId
@@ -47,34 +50,9 @@ class ProtonBackendFactoryTest {
     )
 
     @Test
-    fun storedPasswordRemovedWhenSessionStored() {
-        val id = addAccount()
-        storage(id).setExtraString("proton.session", "s1")
-
-        testSubject.createBackend(id)
-
-        val saved = accountManager.findById(id)!!
-        assertThat(saved.incomingServerSettings.password).isNull()
-        assertThat(saved.outgoingServerSettings.password).isNull()
-        assertThat(saved.incomingServerSettings.authenticationType).isEqualTo(AuthType.NONE)
-        assertThat(saved.outgoingServerSettings.authenticationType).isEqualTo(AuthType.NONE)
-    }
-
-    @Test
-    fun passwordKeptWithoutSession() {
-        val id = addAccount()
-
-        testSubject.createBackend(id)
-
-        val saved = accountManager.findById(id)!!
-        assertThat(saved.incomingServerSettings.password).isEqualTo("secret")
-        assertThat(saved.outgoingServerSettings.password).isEqualTo("secret")
-    }
-
-    @Test
     fun rebuildReusesEngine() {
         val id = addAccount()
-        storage(id).setExtraString("proton.session", "s1")
+        storeSession(id, "s1")
 
         testSubject.createBackend(id).refreshFolderList()
         testSubject.createBackend(id).refreshFolderList()
@@ -87,8 +65,8 @@ class ProtonBackendFactoryTest {
     fun eachAccountGetsItsOwnCipherAndEngine() {
         val id1 = addAccount()
         val id2 = addAccount()
-        storage(id1).setExtraString("proton.session", "s1")
-        storage(id2).setExtraString("proton.session", "s2")
+        storeSession(id1, "s1")
+        storeSession(id2, "s2")
 
         testSubject.createBackend(id1).refreshFolderList()
         testSubject.createBackend(id2).refreshFolderList()
@@ -97,7 +75,13 @@ class ProtonBackendFactoryTest {
         assertThat(engines.size).isEqualTo(2)
     }
 
-    private fun storage(id: AccountId) = storages.getOrPut(id) { InMemoryBackendStorage() }
+    private fun storage(id: AccountId) = storages.getOrPut(id) { InMemoryBackendStorage(TestLogger()) }
+
+    @OptIn(ExperimentalEncodingApi::class)
+    private fun storeSession(id: AccountId, json: String) {
+        val encrypted = PrefixCipher().encrypt(json.encodeToByteArray())
+        storage(id).setExtraString("proton.session", "v1:" + Base64.Default.encode(encrypted))
+    }
 
     private fun addAccount(): AccountId {
         val id = AccountIdFactory.create()

@@ -1,5 +1,7 @@
 package app.k9mail.feature.account.server.validation.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -29,7 +31,7 @@ fun ServerValidationScreen(
         when (effect) {
             is Effect.NavigateNext -> onNext()
             is Effect.NavigateBack -> onBack()
-            is Effect.OpenUrl -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(effect.url)))
+            is Effect.OpenUrl -> context.openUrl(effect.url)
         }
     }
 
@@ -61,5 +63,13 @@ fun ServerValidationScreen(
                 modifier = modifier,
             )
         }
+    }
+}
+
+private fun Context.openUrl(url: String) {
+    try {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (_: ActivityNotFoundException) {
+        // No browser installed; the error text stays on screen and Retry still works.
     }
 }

@@ -85,7 +85,7 @@ internal class CommandSync(
     @Suppress("TooGenericExceptionCaught")
     private suspend fun download(engine: ProtonEngine, backendFolder: BackendFolder, meta: ProtonMessageMeta): Boolean {
         try {
-            val message = MimeMessage.parseMimeMessage(engine.fetchRfc822(meta.id).inputStream(), false)
+            val message = MimeMessage.parseMimeMessage(engine.fetchRfc822(meta.id).inputStream(), false, logger)
             message.uid = meta.id
             for ((flag, value) in meta.flags()) {
                 message.setFlag(flag, value)

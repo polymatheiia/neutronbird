@@ -36,7 +36,7 @@ interface ServerValidationContract {
         object OnBackClicked : Event
         object OnRetryClicked : Event
         object OnCertificateAccepted : Event
-        object OnOpenVerificationClicked : Event
+        data class OnOpenVerificationClicked(val url: String) : Event
     }
 
     sealed interface Effect {

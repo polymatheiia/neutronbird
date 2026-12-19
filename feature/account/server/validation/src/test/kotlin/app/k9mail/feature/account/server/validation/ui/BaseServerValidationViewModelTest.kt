@@ -282,7 +282,7 @@ abstract class BaseServerValidationViewModelTest<T : BaseServerValidationViewMod
         val hvState = loadingState.copy(isLoading = false, error = Error.HumanVerificationRequired(url))
         assertThat(turbines.stateTurbine.awaitItem()).isEqualTo(hvState)
 
-        testSubject.event(Event.OnOpenVerificationClicked)
+        testSubject.event(Event.OnOpenVerificationClicked(url))
 
         assertThat(turbines.effectTurbine.awaitItem()).isEqualTo(Effect.OpenUrl(url))
 
@@ -298,6 +298,18 @@ abstract class BaseServerValidationViewModelTest<T : BaseServerValidationViewMod
         ) {
             isEqualTo(Effect.NavigateNext)
         }
+    }
+
+    @Test
+    fun openVerificationIgnoresUrlsThatAreNotHttps() = runMviTest {
+        val initialState = State(serverSettings = SERVER_SETTINGS)
+        val testSubject = createTestSubject(initialState = initialState)
+        val turbines = turbinesWithInitialStateCheck(testSubject, initialState)
+
+        testSubject.event(Event.OnOpenVerificationClicked("intent://verify.example.com/hv"))
+
+        turbines.effectTurbine.expectNoEvents()
+        turbines.stateTurbine.expectNoEvents()
     }
 
     abstract fun createTestSubject(

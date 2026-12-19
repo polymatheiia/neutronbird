@@ -18,6 +18,7 @@ import net.thunderbird.app.common.feature.mail.message.mapper.DefaultMessageData
 import net.thunderbird.components.core.logging.Logger
 import net.thunderbird.feature.account.AccountId
 import net.thunderbird.feature.mail.message.MessageAttachment
+import net.thunderbird.feature.mail.message.MessageId
 import net.thunderbird.feature.mail.message.MimeType
 import net.thunderbird.feature.mail.message.orDefault
 import okio.ByteString.Companion.toByteString
@@ -109,7 +110,7 @@ internal class AttachmentResolver(
      * version comes from the backing file's metadata and stale versions are deleted; otherwise it's a hash
      * of the decoded content. Content is written to a temporary file and atomically renamed.
      *
-     * @param messageId The local database ID of the message the part belongs to, if known.
+     * @param messageId The ID of the message the part belongs to, if known.
      * @param messageServerId The server ID of the message the part belongs to, if known.
      * @param messageHeaderId The `Message-ID` header value of the message the part belongs to, if known.
      * @param accountId The ID of the account the part belongs to.
@@ -117,7 +118,7 @@ internal class AttachmentResolver(
      * @throws IOException if the content can't be copied into the cache directory.
      */
     fun Part.resolveAttachmentFile(
-        messageId: Long?,
+        messageId: MessageId?,
         messageServerId: String?,
         messageHeaderId: String?,
         accountId: AccountId,
@@ -152,7 +153,7 @@ internal class AttachmentResolver(
      * Returns the hex encoded hash of the decoded content of this body, without writing it anywhere.
      */
     private fun Body.contentHash(): String {
-        val input = MimeUtility.decodeBody(this)
+        val input = MimeUtility.decodeBody(this, logger)
         try {
             // The source isn't closed on purpose since closing it would close input and delete its temporary files.
             val hashingSource = hashingSourceFactory(input.source())
@@ -170,7 +171,7 @@ internal class AttachmentResolver(
         val tmp = File.createTempFile(CACHE_FILE_PREFIX, ".partial", context.cacheDir)
         var moved = false
         try {
-            val input = MimeUtility.decodeBody(partBody)
+            val input = MimeUtility.decodeBody(partBody, logger)
             try {
                 // The source isn't closed on purpose since closing it would close input and delete its temporary files.
                 tmp.sink().buffer().use { sink -> sink.writeAll(input.source()) }
