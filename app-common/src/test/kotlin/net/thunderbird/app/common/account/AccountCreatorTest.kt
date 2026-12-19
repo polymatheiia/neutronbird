@@ -127,13 +127,13 @@ class AccountCreatorTest {
     }
 
     @Test
-    fun `createLegacyAccount should not keep the password of a Proton account`() = runTest {
+    fun `createLegacyAccount should not keep the password when the server settings do not store one`() = runTest {
         // Arrange
         val account = Account(
             id = AccountIdFactory.create(),
             emailAddress = "user@example.com",
-            incomingServerSettings = createServerSettings("proton"),
-            outgoingServerSettings = createServerSettings("proton"),
+            incomingServerSettings = createServerSettings("proton", storesPassword = false),
+            outgoingServerSettings = createServerSettings("proton", storesPassword = false),
             authorizationState = null,
             specialFolderSettings = null,
             options = AccountOptions(
@@ -274,7 +274,7 @@ class AccountCreatorTest {
         ),
     )
 
-    private fun createServerSettings(type: String) = ServerSettings(
+    private fun createServerSettings(type: String, storesPassword: Boolean = true) = ServerSettings(
         type = type,
         host = "example.com",
         port = 993,
@@ -283,5 +283,6 @@ class AccountCreatorTest {
         username = "user",
         password = "password",
         clientCertificateAlias = null,
+        extra = if (storesPassword) emptyMap() else mapOf(ServerSettings.EXTRA_STORES_PASSWORD to "false"),
     )
 }

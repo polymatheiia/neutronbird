@@ -13,6 +13,7 @@ import com.fsck.k9.mail.ServerSettings
 import java.io.IOException
 import kotlin.test.Test
 import kotlinx.coroutines.test.runTest
+import net.thunderbird.core.common.mail.Protocols
 import net.thunderbird.core.common.mail.toUserEmailAddress
 
 class ProtonAutoDiscoveryTest {
@@ -88,7 +89,7 @@ class ProtonAutoDiscoveryTest {
 
     private fun assertProtonSettings(result: AutoDiscoveryResult, username: String) {
         val expected = ServerSettings(
-            type = "proton",
+            type = Protocols.PROTON,
             host = "mail.proton.me",
             port = 443,
             connectionSecurity = ConnectionSecurity.SSL_TLS_REQUIRED,
@@ -96,6 +97,7 @@ class ProtonAutoDiscoveryTest {
             username = username,
             password = null,
             clientCertificateAlias = null,
+            extra = mapOf(ServerSettings.EXTRA_STORES_PASSWORD to "false"),
         )
         assertThat(result).isInstanceOf<AutoDiscoveryResult.Settings>()
         val settings = result as AutoDiscoveryResult.Settings

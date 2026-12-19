@@ -20,6 +20,8 @@ import com.fsck.k9.mail.internet.BinaryTempFileBody
 import com.fsck.k9.mail.internet.MimeMessage
 import java.io.File
 import java.io.IOException
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlinx.coroutines.test.runTest
 import net.thunderbird.components.core.logging.testing.TestLogger
 import net.thunderbird.core.common.exception.MessagingException
@@ -31,12 +33,13 @@ class ProtonBackendTest {
     private val storage = InMemoryBackendStorage(TestLogger())
     private val engine = FakeProtonEngine()
     private val cipher = FakeSessionCipher()
+    private val pendingSessions = PendingSessions()
     private val testSubject = backend(engine)
 
     @Before
     fun setUp() {
         BinaryTempFileBody.setTempDirectory(File(System.getProperty("java.io.tmpdir")))
-        storage.setExtraString("proton.session", "s1")
+        storeSession("s1")
         storage.updateFolders {
             createFolders(
                 listOf(
@@ -144,9 +147,8 @@ class ProtonBackendTest {
 
     @Test
     fun sessionErrorOnMutationIsRetryable() {
-        storage.setExtraString("proton.session", "revoked")
+        storeSession("revoked")
         engine.resumeError = ProtonAuthException("PMAUTH: refresh rejected")
-        engine.loginOutcome = LoginOutcome.TotpRequired
 
         assertFailure { testSubject.moveMessages(INBOX, ARCHIVE, listOf("m1")) }
             .isInstanceOf<MessagingException>()
@@ -155,7 +157,8 @@ class ProtonBackendTest {
 
     @Test
     fun cipherErrorOnMutationIsRetryable() {
-        // The stored session is legacy plaintext, so starting the engine re-encrypts it.
+        // Resuming rotates the session, persisting the new one fails in the cipher.
+        engine.rotateOnResume = "s2"
         cipher.failEncrypt = true
 
         assertFailure { testSubject.setFlag(INBOX, listOf("m1"), Flag.SEEN, true) }
@@ -179,9 +182,10 @@ class ProtonBackendTest {
     }
 
     @Test
-    fun sendMessageUnsupported() {
+    fun sendMessageFailsPermanently() {
         assertFailure { testSubject.sendMessage(MimeMessage()) }
-            .isInstanceOf<UnsupportedOperationException>()
+            .isInstanceOf<MessagingException>()
+            .prop(MessagingException::isPermanentFailure).isTrue()
     }
 
     @Test
@@ -196,8 +200,14 @@ class ProtonBackendTest {
     }
 
     private fun backend(engine: FakeProtonEngine): ProtonBackend {
-        val sessions = ProtonSessionManager(storage, USER, PASSWORD, cipher) { engine }
+        val sessions = ProtonSessionManager(storage, USER, cipher, pendingSessions) { engine }
         return ProtonBackend(storage, sessions, TestLogger())
+    }
+
+    @OptIn(ExperimentalEncodingApi::class)
+    private fun storeSession(json: String) {
+        val encrypted = cipher.encrypt(json.encodeToByteArray())
+        storage.setExtraString("proton.session", "v1:" + Base64.Default.encode(encrypted))
     }
 
     /** Engine calls other than session start. */
@@ -226,7 +236,6 @@ class ProtonBackendTest {
 
     private companion object {
         const val USER = "user@proton.me"
-        const val PASSWORD = "secret"
         const val INBOX = "0"
         const val TRASH = "3"
         const val ARCHIVE = "6"

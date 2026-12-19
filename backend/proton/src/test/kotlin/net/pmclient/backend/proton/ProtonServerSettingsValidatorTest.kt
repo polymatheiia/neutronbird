@@ -10,23 +10,19 @@ import com.fsck.k9.mail.ConnectionSecurity
 import com.fsck.k9.mail.ServerSettings
 import com.fsck.k9.mail.server.ServerSettingsValidationResult
 import java.io.IOException
-import kotlin.test.AfterTest
 import kotlin.test.Test
 
 class ProtonServerSettingsValidatorTest {
     private val engine = FakeProtonEngine()
     private var enginesCreated = 0
+    private val pendingSessions = PendingSessions()
     private val testSubject = ProtonServerSettingsValidator(
+        pendingSessions = pendingSessions,
         engineFactory = {
             enginesCreated++
             engine
         },
     )
-
-    @AfterTest
-    fun clearPendingSessions() {
-        PendingSessions.take(USERNAME)
-    }
 
     @Test
     fun successStoresPendingSession() {
@@ -37,7 +33,7 @@ class ProtonServerSettingsValidatorTest {
         assertThat(result).isEqualTo(ServerSettingsValidationResult.Success)
         assertThat(engine.calls).containsExactly("login $USERNAME")
         assertThat(engine.lastPassword).isEqualTo(PASSWORD)
-        assertThat(PendingSessions.take(USERNAME)).isEqualTo("session-1")
+        assertThat(pendingSessions.take(USERNAME)).isEqualTo("session-1")
     }
 
     @Test
@@ -52,7 +48,7 @@ class ProtonServerSettingsValidatorTest {
         assertThat(second).isEqualTo(ServerSettingsValidationResult.Success)
         assertThat(enginesCreated).isEqualTo(1)
         assertThat(engine.calls).containsExactly("login $USERNAME", "login $USERNAME")
-        assertThat(PendingSessions.take(USERNAME)).isEqualTo("session-2")
+        assertThat(pendingSessions.take(USERNAME)).isEqualTo("session-2")
     }
 
     @Test
@@ -68,7 +64,7 @@ class ProtonServerSettingsValidatorTest {
         assertThat(second).isEqualTo(ServerSettingsValidationResult.Success)
         assertThat(enginesCreated).isEqualTo(1)
         assertThat(engine.calls).containsExactly("login $USERNAME")
-        assertThat(PendingSessions.take(USERNAME)).isEqualTo("session-1")
+        assertThat(pendingSessions.take(USERNAME)).isEqualTo("session-1")
     }
 
     @Test
@@ -80,7 +76,7 @@ class ProtonServerSettingsValidatorTest {
         assertThat(result).isEqualTo(
             ServerSettingsValidationResult.AuthenticationError("Two-factor accounts are not supported yet"),
         )
-        assertThat(PendingSessions.take(USERNAME)).isNull()
+        assertThat(pendingSessions.take(USERNAME)).isNull()
     }
 
     @Test
@@ -123,9 +119,19 @@ class ProtonServerSettingsValidatorTest {
     }
 
     @Test
+    fun failedLoginReleasesEngine() {
+        engine.loginError = ProtonAuthException("Incorrect login credentials")
+        testSubject.checkServerSettings(SETTINGS, null)
+        engine.loginError = IOException("offline")
+        testSubject.checkServerSettings(SETTINGS, null)
+
+        assertThat(enginesCreated).isEqualTo(2)
+    }
+
+    @Test
     fun successReleasesEngine() {
         testSubject.checkServerSettings(SETTINGS, null)
-        PendingSessions.take(USERNAME)
+        pendingSessions.take(USERNAME)
 
         testSubject.checkServerSettings(SETTINGS, null)
 

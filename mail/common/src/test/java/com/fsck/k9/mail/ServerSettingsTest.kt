@@ -4,7 +4,9 @@ import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.doesNotContain
 import assertk.assertions.hasMessage
+import assertk.assertions.isFalse
 import assertk.assertions.isInstanceOf
+import assertk.assertions.isTrue
 import kotlin.test.Test
 
 class ServerSettingsTest {
@@ -20,6 +22,18 @@ class ServerSettingsTest {
             password = "123456",
             clientCertificateAlias = null,
         )
+    }
+
+    @Test
+    fun `storesPassword should default to true`() {
+        assertThat(validServerSettings.storesPassword).isTrue()
+    }
+
+    @Test
+    fun `storesPassword should be false when the extra flag says so`() {
+        val settings = validServerSettings.copy(extra = mapOf(ServerSettings.EXTRA_STORES_PASSWORD to "false"))
+
+        assertThat(settings.storesPassword).isFalse()
     }
 
     @Test

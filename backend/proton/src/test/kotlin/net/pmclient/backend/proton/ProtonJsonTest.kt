@@ -1,17 +1,19 @@
 package net.pmclient.backend.proton
 
+import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.containsExactly
+import assertk.assertions.isInstanceOf
 import org.junit.Test
 
 class ProtonJsonTest {
     @Test
     fun parsesFolders() {
         val json = """
-            [{"id":"0","name":"Inbox","kind":"system","parentId":""},
-             {"id":"w1","name":"Work","kind":"folder","parentId":""},
+            [{"id":"0","name":"Inbox","kind":"system"},
+             {"id":"w1","name":"Work","kind":"folder"},
              {"id":"c1","name":"2026","kind":"folder","parentId":"w1"},
-             {"id":"r1","name":"Receipts","kind":"label","parentId":""}]
+             {"id":"r1","name":"Receipts","kind":"label"}]
         """.trimIndent()
 
         assertThat(ProtonJson.folders(json)).containsExactly(
@@ -20,6 +22,13 @@ class ProtonJsonTest {
             ProtonFolder("c1", "2026", ProtonFolderKind.FOLDER, "w1"),
             ProtonFolder("r1", "Receipts", ProtonFolderKind.LABEL, null),
         )
+    }
+
+    @Test
+    fun rejectsUnknownFolderKind() {
+        val json = """[{"id":"x","name":"X","kind":"smart"}]"""
+
+        assertFailure { ProtonJson.folders(json) }.isInstanceOf<IllegalArgumentException>()
     }
 
     @Test

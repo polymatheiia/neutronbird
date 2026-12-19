@@ -43,14 +43,14 @@ abstract class BaseServerValidationViewModel(
             Event.OnBackClicked -> onBack()
             Event.OnRetryClicked -> onRetry()
             Event.OnCertificateAccepted -> onRetry()
-            Event.OnOpenVerificationClicked -> onOpenVerification()
+            is Event.OnOpenVerificationClicked -> onOpenVerification(event.url)
         }
     }
 
-    private fun onOpenVerification() {
-        val error = state.value.error
-        if (error is Error.HumanVerificationRequired) {
-            emitEffect(Effect.OpenUrl(error.url))
+    private fun onOpenVerification(url: String) {
+        // The URL comes from the server's verification challenge: only open web pages.
+        if (url.startsWith("https://")) {
+            emitEffect(Effect.OpenUrl(url))
         }
     }
 

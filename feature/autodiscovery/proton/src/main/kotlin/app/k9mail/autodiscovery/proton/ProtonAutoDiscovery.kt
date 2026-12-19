@@ -9,6 +9,7 @@ import com.fsck.k9.mail.ConnectionSecurity
 import com.fsck.k9.mail.ServerSettings
 import java.io.IOException
 import net.thunderbird.core.common.mail.EmailAddress
+import net.thunderbird.core.common.mail.Protocols
 import org.minidns.hla.DnssecResolverApi
 import org.minidns.record.MX
 
@@ -49,7 +50,7 @@ class ProtonAutoDiscovery(
     private fun protonSettings(username: String): AutoDiscoveryResult.Settings {
         val settings = ProtonServerSettings(
             ServerSettings(
-                type = "proton",
+                type = Protocols.PROTON,
                 host = "mail.proton.me",
                 port = 443,
                 connectionSecurity = ConnectionSecurity.SSL_TLS_REQUIRED,
@@ -57,6 +58,7 @@ class ProtonAutoDiscovery(
                 username = username,
                 password = null,
                 clientCertificateAlias = null,
+                extra = mapOf(ServerSettings.EXTRA_STORES_PASSWORD to "false"),
             ),
         )
 

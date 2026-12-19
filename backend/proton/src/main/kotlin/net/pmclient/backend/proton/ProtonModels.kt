@@ -2,17 +2,31 @@ package net.pmclient.backend.proton
 
 import com.fsck.k9.backend.api.FolderInfo
 import com.fsck.k9.mail.FolderType
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import net.thunderbird.feature.mail.folder.api.FOLDER_DEFAULT_PATH_DELIMITER
 
+@Serializable
 data class ProtonFolder(
     val id: String,
     val name: String,
     val kind: ProtonFolderKind,
-    val parentId: String?,
+    val parentId: String? = null,
 )
 
-enum class ProtonFolderKind { SYSTEM, FOLDER, LABEL }
+@Serializable
+enum class ProtonFolderKind {
+    @SerialName("system")
+    SYSTEM,
 
+    @SerialName("folder")
+    FOLDER,
+
+    @SerialName("label")
+    LABEL,
+}
+
+@Serializable
 data class ProtonMessageMeta(
     val id: String,
     val time: Long,

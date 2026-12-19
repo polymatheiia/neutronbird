@@ -4,11 +4,13 @@ import app.k9mail.autodiscovery.api.AutoDiscovery
 import app.k9mail.autodiscovery.demo.DemoAutoDiscovery
 import app.k9mail.autodiscovery.proton.ProtonAutoDiscovery
 import com.fsck.k9.mail.server.ServerSettingsValidator
+import net.pmclient.backend.proton.PendingSessions
 import net.pmclient.backend.proton.ProtonServerSettingsValidator
 import net.thunderbird.android.dev.proton.GoProtonEngine
 import net.thunderbird.android.dev.proton.KeystoreSessionCipher
 import net.thunderbird.android.dev.proton.ProtonBackendFactory
 import net.thunderbird.backend.api.BackendFactory
+import net.thunderbird.core.common.mail.Protocols
 import net.thunderbird.core.featureflag.inject.qualifier.InjectQualifier
 import net.thunderbird.core.featureflag.provider.CatalogFeatureFlagProvider
 import net.thunderbird.core.featureflag.provider.RuntimeDebugOverrideFeatureFlagProvider
@@ -16,6 +18,8 @@ import org.koin.core.module.Module
 import org.koin.core.qualifier.named
 
 fun Module.developmentModuleAdditions() {
+    // Shared by the validator that stores the session during setup and the backends that take it.
+    single { PendingSessions() }
     single {
         DemoBackendFactory(
             backendStorageFactory = get(),
@@ -27,6 +31,7 @@ fun Module.developmentModuleAdditions() {
             accountManager = get(),
             backendStorageFactory = get(),
             logger = get(),
+            pendingSessions = get(),
             engineFactory = { GoProtonEngine() },
             cipherFactory = { id -> KeystoreSessionCipher(id.value.toString().encodeToByteArray()) },
         )
@@ -34,7 +39,7 @@ fun Module.developmentModuleAdditions() {
     single<Map<String, BackendFactory>>(named("developmentBackends")) {
         mapOf(
             "demo" to get<DemoBackendFactory>(),
-            "proton" to get<ProtonBackendFactory>(),
+            Protocols.PROTON to get<ProtonBackendFactory>(),
         )
     }
     single<List<AutoDiscovery>>(named("extraAutoDiscoveries")) {
@@ -42,7 +47,7 @@ fun Module.developmentModuleAdditions() {
     }
     // A single: the validator keeps the login engine between human-verification retries.
     single<Map<String, ServerSettingsValidator>>(named("extraValidators")) {
-        mapOf("proton" to ProtonServerSettingsValidator { GoProtonEngine() })
+        mapOf(Protocols.PROTON to ProtonServerSettingsValidator(get()) { GoProtonEngine() })
     }
     single {
         RuntimeDebugOverrideFeatureFlagProvider(

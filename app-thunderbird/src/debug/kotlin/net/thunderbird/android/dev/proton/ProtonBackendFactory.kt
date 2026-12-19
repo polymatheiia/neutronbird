@@ -1,8 +1,7 @@
 package net.thunderbird.android.dev.proton
 
 import com.fsck.k9.backend.api.Backend
-import com.fsck.k9.mail.AuthType
-import com.fsck.k9.mail.ServerSettings
+import net.pmclient.backend.proton.PendingSessions
 import net.pmclient.backend.proton.ProtonBackend
 import net.pmclient.backend.proton.ProtonEngine
 import net.pmclient.backend.proton.ProtonSessionManager
@@ -22,6 +21,7 @@ class ProtonBackendFactory(
     private val accountManager: LegacyAccountManager,
     private val backendStorageFactory: BackendStorageFactory,
     private val logger: Logger,
+    private val pendingSessions: PendingSessions,
     private val engineFactory: () -> ProtonEngine,
     private val cipherFactory: (AccountId) -> SessionCipher,
 ) : BackendFactory {
@@ -35,21 +35,9 @@ class ProtonBackendFactory(
                 ProtonSessionManager(
                     storage = backendStorage,
                     username = account.incomingServerSettings.username,
-                    password = account.incomingServerSettings.password,
                     cipher = cipherFactory(accountId),
+                    pendingSessions = pendingSessions,
                     engineFactory = engineFactory,
-                )
-            }
-        }
-
-        val holdsCredentials = account.incomingServerSettings.holdsCredentials() ||
-            account.outgoingServerSettings.holdsCredentials()
-        if (holdsCredentials && sessions.hasStoredSession()) {
-            // The session now authenticates the account, so the password is no longer kept.
-            accountManager.updateSync(accountId) { current ->
-                current.copy(
-                    incomingServerSettings = current.incomingServerSettings.withoutCredentials(),
-                    outgoingServerSettings = current.outgoingServerSettings.withoutCredentials(),
                 )
             }
         }
@@ -57,7 +45,3 @@ class ProtonBackendFactory(
         return ProtonBackend(backendStorage = backendStorage, sessions = sessions, logger = logger)
     }
 }
-
-private fun ServerSettings.holdsCredentials() = password != null || authenticationType != AuthType.NONE
-
-private fun ServerSettings.withoutCredentials() = copy(password = null, authenticationType = AuthType.NONE)

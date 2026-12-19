@@ -44,9 +44,6 @@ import net.thunderbird.feature.mail.folder.api.SpecialFolderSelection
 
 private const val TAG = "AccountCreator"
 
-// backend:proton exists only in the debug build, so app-common compares against the type string.
-private const val PROTON_SERVER_TYPE = "proton"
-
 // TODO Move to feature/account/setup
 @Suppress("LongParameterList")
 internal class AccountCreator(
@@ -80,15 +77,8 @@ internal class AccountCreator(
 
     internal suspend fun createLegacyAccount(account: Account): LegacyAccount {
         val accountId = usableAccountId(account.id)
-        // A Proton account authenticates with its encrypted session, so no password is kept.
-        // AuthType.NONE keeps isMissingCredentials false; PLAIN with a null password would make sync skip the account.
-        val isProton = account.incomingServerSettings.type == PROTON_SERVER_TYPE
-        val incomingServerSettings = account.incomingServerSettings.let {
-            if (isProton) it.withoutStoredPassword() else it
-        }
-        val outgoingServerSettings = account.outgoingServerSettings.let {
-            if (isProton) it.withoutStoredPassword() else it
-        }
+        val incomingServerSettings = account.incomingServerSettings.withoutPasswordIfNotStored()
+        val outgoingServerSettings = account.outgoingServerSettings.withoutPasswordIfNotStored()
         val profile = ProfileDto(
             id = accountId,
             name = account.options.accountName,
@@ -261,7 +251,12 @@ internal class AccountCreator(
     }
 }
 
-private fun ServerSettings.withoutStoredPassword() = copy(password = null, authenticationType = AuthType.NONE)
+/**
+ * An account that authenticates without a password keeps none. AuthType.NONE keeps isMissingCredentials false; PLAIN
+ * with a null password would make sync skip the account.
+ */
+private fun ServerSettings.withoutPasswordIfNotStored() =
+    if (storesPassword) this else copy(password = null, authenticationType = AuthType.NONE)
 
 private fun LegacyAccount.setIncomingServerSettings(serverSettings: ServerSettings): LegacyAccount {
     return if (serverSettings.type == Protocols.IMAP) {
