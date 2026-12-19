@@ -17,8 +17,8 @@ android {
         applicationId = "net.pmclient.neutronbird"
         testApplicationId = "net.pmclient.neutronbird.tests"
 
-        versionCode = 4
-        versionName = "28.0"
+        versionCode = 1
+        versionName = "0.1.0"
 
         buildConfigField("String", "CLIENT_INFO_APP_NAME", "\"Neutronbird\"")
     }
