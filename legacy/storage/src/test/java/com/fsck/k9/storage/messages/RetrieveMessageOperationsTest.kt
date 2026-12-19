@@ -12,8 +12,6 @@ import com.fsck.k9.mail.testing.crlf
 import com.fsck.k9.storage.RobolectricTest
 import java.util.Date
 import net.thunderbird.core.common.mail.Flag
-import net.thunderbird.legacy.logging.Log
-import net.thunderbird.components.core.logging.testing.TestLogger
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -24,7 +22,6 @@ class RetrieveMessageOperationsTest : RobolectricTest() {
 
     @Before
     fun setUp() {
-        Log.logger = TestLogger()
         sqliteDatabase = createDatabase()
         val lockableDatabase = createLockableDatabaseMock(sqliteDatabase)
         val localMessageUidPrefixProvider = FakeLocalMessageUidPrefixProvider()
@@ -100,6 +97,25 @@ class RetrieveMessageOperationsTest : RobolectricTest() {
         val result = retrieveMessageOperations.isMessagePresent(folderId = 1, messageServerId = "uid1")
 
         assertThat(result).isFalse()
+    }
+
+    @Test
+    fun `get message id`() {
+        sqliteDatabase.createMessage(folderId = 1, uid = "uid1")
+        val messageId = sqliteDatabase.createMessage(folderId = 2, uid = "uid1")
+
+        val result = retrieveMessageOperations.getMessageId(folderId = 2, messageServerId = "uid1")
+
+        assertThat(result).isEqualTo(messageId)
+    }
+
+    @Test
+    fun `get message id of non-existent message`() {
+        sqliteDatabase.createMessage(folderId = 1, uid = "uid1")
+
+        val result = retrieveMessageOperations.getMessageId(folderId = 2, messageServerId = "uid1")
+
+        assertThat(result).isNull()
     }
 
     @Test

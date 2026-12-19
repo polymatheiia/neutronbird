@@ -4,7 +4,6 @@ import android.app.NotificationManager
 import android.content.Context
 import androidx.core.app.NotificationManagerCompat
 import java.util.concurrent.Executors
-import kotlin.time.ExperimentalTime
 import org.koin.android.ext.koin.androidApplication
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
@@ -40,6 +39,7 @@ internal val coreNotificationDiModule = module {
             notificationManager = get<Context>().getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager,
             resourceProvider = get(),
             notificationLightDecoder = get(),
+            logger = get(),
             coroutineScope = get(named("AppCoroutineScope")),
         )
     }
@@ -94,7 +94,6 @@ internal val coreNotificationDiModule = module {
         )
     }
     single {
-        @OptIn(ExperimentalTime::class)
         NewMailNotificationManager(
             contentCreator = get(),
             notificationRepository = get(),
@@ -136,6 +135,7 @@ internal val coreNotificationDiModule = module {
             lockScreenNotificationCreator = get(),
             notificationPreferenceManager = get(),
             application = androidApplication(),
+            logger = get(),
         )
     }
     factory {
@@ -145,6 +145,7 @@ internal val coreNotificationDiModule = module {
             lockScreenNotificationCreator = get(),
             singleMessageNotificationCreator = get(),
             resourceProvider = get(),
+            logger = get(),
         )
     }
     factory { LockScreenNotificationCreator(notificationHelper = get(), resourceProvider = get()) }

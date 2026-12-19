@@ -45,6 +45,7 @@ internal val mailMessageDiModule = module {
         DefaultMessageDataMapper(
             logger = get(),
             attachmentResolver = get(),
+            messageExtractor = get(),
             context = get(),
         )
     }
@@ -52,7 +53,7 @@ internal val mailMessageDiModule = module {
     single<MessageQueryRepository> {
         DefaultMessageQueryRepository(
             logger = get(),
-            localStoreProvider = get(),
+            messageStoreManager = get(),
         )
     }
 }

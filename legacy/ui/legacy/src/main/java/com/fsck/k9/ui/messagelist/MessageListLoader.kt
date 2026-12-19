@@ -7,9 +7,10 @@ import com.fsck.k9.mailstore.LocalFolder
 import com.fsck.k9.mailstore.LocalStoreProvider
 import com.fsck.k9.mailstore.MessageColumns
 import com.fsck.k9.search.conditionsFor
-import com.fsck.k9.search.folderIdFor
 import com.fsck.k9.search.getLegacyAccounts
+import com.fsck.k9.search.unifiedFolderIdFor
 import com.fsck.k9.search.unifiedFolderRole
+import net.thunderbird.components.core.logging.Logger
 import net.thunderbird.core.android.account.LegacyAccount
 import net.thunderbird.core.android.account.LegacyAccountManager
 import net.thunderbird.core.android.account.SortType
@@ -17,12 +18,14 @@ import net.thunderbird.core.common.exception.MessagingException
 import net.thunderbird.core.featureflag.FeatureFlagProvider
 import net.thunderbird.core.featureflag.keys.GeneratedFeatureFlagKey
 import net.thunderbird.core.preference.display.visualSettings.message.list.MessageListPreferencesManager
+import net.thunderbird.feature.mail.folder.FolderId
 import net.thunderbird.feature.mail.folder.api.OutboxFolderManager
 import net.thunderbird.feature.search.legacy.LocalMessageSearch
-import net.thunderbird.feature.search.legacy.api.MessageSearchField
 import net.thunderbird.feature.search.legacy.SearchConditionTreeNode
+import net.thunderbird.feature.search.legacy.api.MessageSearchField
+import net.thunderbird.feature.search.legacy.api.SearchAttribute
+import net.thunderbird.feature.search.legacy.api.SearchCondition
 import net.thunderbird.feature.search.legacy.sql.SqlWhereClause
-import net.thunderbird.legacy.logging.Log
 
 private const val TAG = "MessageListLoader"
 
@@ -36,13 +39,14 @@ class MessageListLoader(
     private val outboxFolderManager: OutboxFolderManager,
     private val featureFlagProvider: FeatureFlagProvider,
     private val contactLetterBitmapCreator: ContactLetterBitmapCreator,
+    private val logger: Logger,
 ) {
 
     fun getMessageList(config: MessageListConfig): MessageListInfo {
         return try {
             getMessageListInfo(config)
         } catch (e: Exception) {
-            Log.e(TAG, e, "Error while fetching message list")
+            logger.error(tag = TAG, throwable = e) { "Error while fetching message list" }
 
             // TODO: Return an error object instead of an empty list
             MessageListInfo(
@@ -81,7 +85,8 @@ class MessageListLoader(
         val unifiedFolderRole = search.unifiedFolderRole
         val folderIds = when {
             unifiedFolderRole != null -> accounts.mapNotNull { account ->
-                account.folderIdFor(unifiedFolderRole, outboxFolderManager)?.let { folderId -> account to folderId }
+                account.unifiedFolderIdFor(unifiedFolderRole, outboxFolderManager)
+                    ?.let { folderId -> account to folderId }
             }
 
             accounts.size == 1 && search.folderIds.size == 1 -> listOf(accounts[0] to search.folderIds[0])
@@ -91,11 +96,13 @@ class MessageListLoader(
         return folderIds.mapNotNull { (account, folderId) -> loadFolder(account, folderId) }
     }
 
-    private fun loadFolder(account: LegacyAccount, folderId: Long): LocalFolder? {
+    private fun loadFolder(account: LegacyAccount, folderId: FolderId): LocalFolder? {
         return try {
-            localStoreProvider.getInstance(account.id).getFolder(folderId).apply { open() }
+            localStoreProvider.getInstance(account.id)
+                .getFolder(folderId)
+                .apply { open() }
         } catch (e: MessagingException) {
-            Log.w(TAG, e, "Couldn't load folder %d", folderId)
+            logger.warn(tag = TAG, throwable = e) { "Couldn't load folder $folderId" }
             null
         }
     }
@@ -144,9 +151,21 @@ class MessageListLoader(
         val activeMessage = config.activeMessage
         val selectActive = activeMessage != null && activeMessage.accountId == account.id
         if (selectActive && activeMessage != null) {
-            query.append("(${MessageColumns.UID} = ? AND ${MessageColumns.FOLDER_ID} = ?) OR (")
+            val folderClause = SqlWhereClause.Builder()
+                .withConditions(
+                    SearchConditionTreeNode.Builder(
+                        SearchCondition(
+                            MessageSearchField.FOLDER,
+                            SearchAttribute.EQUALS,
+                            activeMessage.folderId.toString(),
+                        ),
+                    ).build(),
+                )
+                .build()
+
+            query.append("(${MessageColumns.UID} = ? AND ${folderClause.selection}) OR (")
             queryArgs.add(activeMessage.uid)
-            queryArgs.add(activeMessage.folderId.toString())
+            queryArgs.addAll(folderClause.selectionArgs)
         }
 
         val whereClause = SqlWhereClause.Builder()
@@ -233,7 +252,7 @@ class MessageListLoader(
                 compareBy<MessageListItem>(!config.sortAscending) { it.hasAttachments }
                     .thenByDate(config)
             }
-        }.thenByDescending { it.databaseId }
+        }.thenByDescending { it.messageId }
 
         return this.sortedWith(comparator)
     }

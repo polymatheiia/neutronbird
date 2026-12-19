@@ -16,6 +16,7 @@ dependencies {
     api(projects.core.android.network)
     api(libs.tb.mobile.components.core.outcome)
     api(projects.feature.mail.folder.api)
+    api(projects.feature.mail.message.api)
     api(projects.feature.account.storage.legacy)
 
     api(projects.feature.search.implLegacy)
@@ -23,7 +24,6 @@ dependencies {
     api(projects.legacy.di)
     api(projects.legacy.mailstore)
     api(projects.legacy.message)
-    implementation(projects.legacy.logging)
     implementation(projects.feature.notification.api)
 
     implementation(projects.plugins.openpgpApiLib.openpgpApi)

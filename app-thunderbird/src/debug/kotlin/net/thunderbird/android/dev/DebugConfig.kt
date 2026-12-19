@@ -19,6 +19,7 @@ fun Module.developmentModuleAdditions() {
     single {
         DemoBackendFactory(
             backendStorageFactory = get(),
+            logger = get(),
         )
     }
     single {

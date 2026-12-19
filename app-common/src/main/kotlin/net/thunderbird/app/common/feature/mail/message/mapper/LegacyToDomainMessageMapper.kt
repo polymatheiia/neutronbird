@@ -25,8 +25,6 @@ import net.thunderbird.app.common.feature.mail.message.mapper.DefaultMessageData
 import net.thunderbird.components.core.logging.Logger
 import net.thunderbird.core.common.mail.Flag
 import net.thunderbird.feature.account.AccountId
-import net.thunderbird.feature.mail.folder.LegacyFolderIdFactory
-import net.thunderbird.feature.mail.message.LegacyMessageIdFactory
 import net.thunderbird.feature.mail.message.LegacyThreadIdFactory
 import net.thunderbird.feature.mail.message.Message
 import net.thunderbird.feature.mail.message.MessageAddress
@@ -58,6 +56,7 @@ private const val TAG = "LegacyToDomainMessageMapper"
 internal class LegacyToDomainMessageMapper(
     private val logger: Logger,
     private val attachmentResolver: AttachmentResolver,
+    private val messageExtractor: MessageExtractor,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     /**
@@ -76,11 +75,11 @@ internal class LegacyToDomainMessageMapper(
         val attachments: List<MessageAttachment>? = dto.toComposedAttachmentsOrNull(accountId)
 
         Message(
-            id = localMessage?.databaseId?.let(LegacyMessageIdFactory::of),
+            id = localMessage?.id,
             serverId = dto.uid?.let(::MessageServerId),
             accountId = accountId,
-            folderId = localMessage?.folder?.databaseId?.let(LegacyFolderIdFactory::of),
-            threadRoot = localMessage?.threadId?.let(LegacyThreadIdFactory::of),
+            folderId = localMessage?.folder?.folderId,
+            threadRoot = localMessage?.threadId?.let { LegacyThreadIdFactory.of(accountId.value, it) },
             receivedAt = (dto.internalDate ?: Date()).toDomainLocalDateTime(),
             envelope = dto.toMessageEnvelop(),
             headers = dto.toMessageHeaders(),
@@ -138,14 +137,14 @@ internal class LegacyToDomainMessageMapper(
      */
     private fun LegacyMessage.toComposedMessageBodyOrNull(): MessageBody? {
         logger.verbose(TAG) { "$LOG_ID extracting legacy message body" }
-        val textParts = MessageExtractor.getTextParts(this)
+        val textParts = messageExtractor.getTextParts(this)
         logger.verbose(TAG) { "$LOG_ID extracted ${textParts.size} text parts" }
         val htmlPart = textParts.firstOrNull { MimeUtility.isSameMimeType(it.mimeType, MimeType.TextHtml.value) }
         val plainTextPart = textParts.firstOrNull { MimeUtility.isSameMimeType(it.mimeType, MimeType.TextPlain.value) }
 
-        val plainText = plainTextPart?.let(MessageExtractor::getTextFromPart)
+        val plainText = plainTextPart?.let(messageExtractor::getTextFromPart)
         logger.verbose(TAG) { "$LOG_ID plain text extracted" }
-        val html = htmlPart?.let(MessageExtractor::getTextFromPart)
+        val html = htmlPart?.let(messageExtractor::getTextFromPart)
             ?: plainText?.let(HtmlConverter::textToHtml)
             ?: return run {
                 logger.warn(TAG) {
@@ -174,7 +173,7 @@ internal class LegacyToDomainMessageMapper(
         logger.verbose(TAG) { "$LOG_ID extracting legacy message attachments" }
         val attachmentParts = ArrayList<Part>()
         logger.verbose(TAG) { "$LOG_ID finding attachments within message" }
-        MessageExtractor.findViewablesAndAttachments(this, null, attachmentParts)
+        messageExtractor.findViewablesAndAttachments(this, null, attachmentParts)
         logger.verbose(TAG) { "$LOG_ID found ${attachmentParts.size} attachment parts" }
         return attachmentParts.takeIf { it.isNotEmpty() }?.map { it.toComposedMessageAttachment(this, accountId) }
     }
@@ -198,7 +197,7 @@ internal class LegacyToDomainMessageMapper(
             val resolvedName = resolveAttachmentName()
 
             val copiedFile = resolveAttachmentFile(
-                messageId = (message as? LocalMessage)?.databaseId,
+                messageId = (message as? LocalMessage)?.id,
                 messageServerId = message.uid,
                 messageHeaderId = message.messageId,
                 accountId = accountId,

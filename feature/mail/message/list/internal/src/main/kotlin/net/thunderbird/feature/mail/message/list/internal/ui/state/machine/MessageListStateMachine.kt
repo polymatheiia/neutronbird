@@ -1,7 +1,6 @@
 package net.thunderbird.feature.mail.message.list.internal.ui.state.machine
 
 import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.CoroutineScope
 import net.thunderbird.components.core.logging.Logger
 import net.thunderbird.core.common.action.SwipeActions
@@ -45,7 +44,6 @@ class MessageListStateMachine(
         withLogger(logger, TAG)
         if (debuggingSettingsPreferenceManager.getConfig().isDebugLoggingEnabled) {
             enableDebug {
-                @OptIn(ExperimentalTime::class)
                 withClock(clock)
                 formatValues { obj, _ ->
                     when (obj) {
@@ -64,24 +62,4 @@ class MessageListStateMachine(
         selectingMessagesState(dispatch, dispatchUiEffect)
         searchingMessagesState()
     },
-) : StateMachine<MessageListState, MessageListEvent> by stateMachine {
-    class Factory(
-        private val logger: Logger,
-        private val clock: Clock,
-        private val debuggingSettingsPreferenceManager: DebuggingSettingsPreferenceManager,
-    ) {
-        fun create(
-            scope: CoroutineScope,
-            dispatch: (MessageListEvent) -> Unit,
-            dispatchUiEffect: (MessageListEffect) -> Unit,
-        ): MessageListStateMachine =
-            MessageListStateMachine(
-                logger = logger,
-                clock = clock,
-                scope = scope,
-                dispatch = dispatch,
-                dispatchUiEffect = dispatchUiEffect,
-                debuggingSettingsPreferenceManager = debuggingSettingsPreferenceManager,
-            )
-    }
-}
+) : StateMachine<MessageListState, MessageListEvent> by stateMachine
