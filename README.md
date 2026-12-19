@@ -73,9 +73,10 @@ You need JDK 21, the Android SDK, the Android NDK, Go and `gomobile`.
    git clone https://github.com/polymatheiia/neutronbird.git
    git clone https://github.com/polymatheiia/neutronbird-engine.git
    ```
-2. Check out the pinned Proton sources the engine builds against (commits are listed in the engine's `NOTES.md`):
+2. To build the engine yourself (step 3), check out the pinned Proton sources it builds against (commits are listed in the engine's `NOTES.md`):
    `refs/go-proton-api` and `refs/proton-bridge`.
-3. Build the Go engine into the app:
+3. Build the Go engine into the app. This step is optional: without it, Gradle downloads the pinned `pmengine.aar` from the
+   engine repository and checks its SHA-256.
 
    ```sh
    FORK=$PWD/neutronbird neutronbird-engine/engine/build-aar.sh
@@ -90,6 +91,9 @@ You need JDK 21, the Android SDK, the Android NDK, Go and `gomobile`.
 
 For a signed release, put a `tb.release.upload.properties` file in `.signing/` with `tb.release.storeFile`,
 `tb.release.storePassword`, `tb.release.keyAlias` and `tb.release.keyPassword`. The folder is not tracked by git.
+
+When you change the engine, upload the new AAR as a release asset of the engine repository and update the URL and SHA-256
+in `fetchPmengine` in `app-thunderbird/build.gradle.kts`.
 
 Before sending a change, run `./gradlew test lint detekt spotlessCheck`.
 
