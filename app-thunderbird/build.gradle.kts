@@ -17,7 +17,7 @@ android {
     namespace = "net.thunderbird.android"
 
     defaultConfig {
-        applicationId = "net.pmclient.neutronbird"
+        applicationId = "net.thunderbird.android"
         testApplicationId = "net.pmclient.neutronbird.tests"
 
         versionCode = 1
